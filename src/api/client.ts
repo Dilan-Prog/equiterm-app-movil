@@ -1,5 +1,15 @@
 import { getApiBaseUrl, getServerUrl } from '../lib/config';
-import type { LoginResponse, Paginated, ReportDetail, ReportSummary, ServiceItem, User } from './types';
+import type {
+  LoginResponse,
+  MobileModule,
+  ModuleRecordDetail,
+  ModuleRecordsPage,
+  Paginated,
+  ReportDetail,
+  ReportSummary,
+  ServiceItem,
+  User,
+} from './types';
 
 /**
  * Cliente HTTP del API móvil.
@@ -185,5 +195,24 @@ export const api = {
     const res = await apiRequest<{ data?: ServiceItem[] } | ServiceItem[]>('/servicios', { query: params });
     if (Array.isArray(res)) return res;
     return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  /** Módulos de solo lectura que el rol puede consultar («Más módulos»). */
+  async modules(): Promise<MobileModule[]> {
+    const res = await apiRequest<{ data?: MobileModule[] } | MobileModule[]>('/modulos');
+    const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+    return list.filter((m) => !!m && typeof m.key === 'string' && m.key !== '');
+  },
+
+  async moduleRecords(key: string, params: { search?: string; page?: number; per_page?: number }): Promise<ModuleRecordsPage> {
+    const res = await apiRequest<ModuleRecordsPage>(`/modulos/${encodeURIComponent(key)}`, { query: params });
+    return { data: Array.isArray(res?.data) ? res.data : [], meta: res?.meta ?? null };
+  },
+
+  async moduleRecord(key: string, id: number | string): Promise<ModuleRecordDetail> {
+    const res = await apiRequest<{ data?: ModuleRecordDetail } & Partial<ModuleRecordDetail>>(
+      `/modulos/${encodeURIComponent(key)}/${encodeURIComponent(String(id))}`,
+    );
+    return (res?.data ?? (res as ModuleRecordDetail)) as ModuleRecordDetail;
   },
 };

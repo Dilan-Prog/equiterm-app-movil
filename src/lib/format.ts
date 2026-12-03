@@ -154,6 +154,37 @@ export function customerName(c: unknown): string {
   return '';
 }
 
+function toNumber(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' && value.trim() !== '') return Number(value);
+  return NaN;
+}
+
+/** Monto en pesos mexicanos: «$1,234.50». */
+export function formatMoney(value: unknown, fallback = '—'): string {
+  const n = toNumber(value);
+  if (!isFinite(n)) return fallback;
+  try {
+    return n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  } catch {
+    const abs = Math.abs(n)
+      .toFixed(2)
+      .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return `${n < 0 ? '-' : ''}$${abs}`;
+  }
+}
+
+/** Número con separador de miles (es-MX), hasta 2 decimales. */
+export function formatNumber(value: unknown, fallback = '—'): string {
+  const n = toNumber(value);
+  if (!isFinite(n)) return typeof value === 'string' && value ? value : fallback;
+  try {
+    return n.toLocaleString('es-MX', { maximumFractionDigits: 2 });
+  } catch {
+    return String(n);
+  }
+}
+
 export function personName(p: unknown): string {
   if (!p) return '';
   if (typeof p === 'string') return p;

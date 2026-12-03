@@ -2,6 +2,7 @@ import { Stack, router, usePathname } from 'expo-router';
 import React from 'react';
 import { View } from 'react-native';
 import { useAuth } from '../../src/context/AuthContext';
+import { useModules } from '../../src/features/modulos/useModules';
 import { useOutbox } from '../../src/context/OutboxContext';
 import { useOnline } from '../../src/hooks/useOnline';
 import { useResponsive } from '../../src/hooks/useResponsive';
@@ -18,6 +19,9 @@ export default function AppLayout() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="reportes/[id]" />
+      <Stack.Screen name="modulos/index" />
+      <Stack.Screen name="modulos/[key]/index" />
+      <Stack.Screen name="modulos/[key]/[id]" />
       <Stack.Screen name="pdf" />
       <Stack.Screen name="reporte-nuevo" options={{ gestureEnabled: false }} />
       <Stack.Screen name="servicio-nuevo" options={{ presentation: isTablet ? 'transparentModal' : 'card' }} />
@@ -37,7 +41,10 @@ function TabletSideMenu() {
   const { pendingCount } = useOutbox();
   const online = useOnline();
   const active = destinationFromPath(usePathname());
+  // «Más módulos»: visible mientras carga o si el servidor devuelve algún módulo para el rol.
+  const modules = useModules(!!user);
   const keys: DestinationKey[] = ['inicio', 'reportes', 'nuevo', 'agenda', 'bandeja'];
+  if (modules.visible || active === 'modulos') keys.push('modulos');
   if (user?.is_admin) keys.push('usuarios');
   const items: SideMenuItem[] = keys.map((k) => ({
     key: k,

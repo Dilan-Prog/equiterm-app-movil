@@ -129,6 +129,8 @@ app/(app)/_layout.tsx           Stack autenticado; en tablet envuelve todo con S
 app/(app)/(tabs)/_layout.tsx    Tabs con TabBar propio (teléfono); "+" → /reporte-nuevo
   index (Inicio) · reportes · agenda · bandeja · perfil (oculta) · usuarios (oculta)
 app/(app)/reportes/[id].tsx     Detalle (teléfono)
+app/(app)/modulos/              «Más módulos» (solo lectura, API genérica /modulos): index (catálogo),
+                                [key]/index (registros; en tablet lista + detalle), [key]/[id] (detalle teléfono)
 app/(app)/reporte-nuevo.tsx     Asistente (sin barra de pestañas)
 app/(app)/servicio-nuevo.tsx    Programar servicio
 ```

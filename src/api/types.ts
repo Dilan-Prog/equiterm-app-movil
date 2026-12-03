@@ -84,3 +84,78 @@ export interface ServiceItem {
   technician?: TechnicianRef | string | null;
   address?: string | null;
 }
+
+/* ------------------------------------------------------------------ */
+/* Más módulos (consulta genérica de solo lectura: /modulos)           */
+/* ------------------------------------------------------------------ */
+
+/** Módulo del panel visible para el rol (`GET /modulos`). */
+export interface MobileModule {
+  key: string;
+  label: string;
+  group?: string | null;
+  /** Nombre MaterialIcons en snake_case (puede no existir: usar `apps`). */
+  icon?: string | null;
+}
+
+/** Registro de un módulo en la lista (`GET /modulos/{key}`). */
+export interface ModuleRecordSummary {
+  id: number | string;
+  title: string;
+  subtitle?: string | null;
+  status?: string | null;
+  status_label?: string | null;
+  amount?: number | null;
+  /** ISO 8601. */
+  date?: string | null;
+}
+
+export interface ModuleRecordsMeta extends PaginationMeta {
+  module?: string;
+  label?: string;
+}
+
+export interface ModuleRecordsPage {
+  data: ModuleRecordSummary[];
+  meta?: Partial<ModuleRecordsMeta> | null;
+}
+
+export type ModuleFieldType =
+  | 'text'
+  | 'longtext'
+  | 'money'
+  | 'number'
+  | 'date'
+  | 'datetime'
+  | 'bool'
+  | 'status'
+  | 'email'
+  | 'phone'
+  | 'url'
+  | 'image';
+
+export interface ModuleField {
+  label: string;
+  /** Tipos desconocidos se muestran como texto. */
+  type: ModuleFieldType | (string & {});
+  value: string | number | boolean | null;
+}
+
+export interface ModuleChildItem {
+  title: string;
+  subtitle?: string | null;
+  amount?: number | null;
+}
+
+export interface ModuleChildSection {
+  label: string;
+  items: ModuleChildItem[];
+}
+
+/** Detalle de un registro (`GET /modulos/{key}/{id}`). */
+export interface ModuleRecordDetail extends ModuleRecordSummary {
+  module?: string | null;
+  module_label?: string | null;
+  fields?: ModuleField[] | null;
+  children?: ModuleChildSection[] | null;
+}

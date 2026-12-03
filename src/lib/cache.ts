@@ -67,6 +67,12 @@ export const cacheKeys = {
   homeReports: 'inicio.reportes',
   /** Inicio: servicios de hoy. */
   agendaToday: (ymd: string) => `servicios.hoy.${ymd}`,
+  /** Más módulos: catálogo de módulos visibles para el rol. */
+  modules: 'modulos.list',
+  /** Más módulos: primera página de registros de un módulo (por búsqueda). */
+  moduleRecords: (key: string, search: string) => `modulos.${key}.list.${search.trim().toLowerCase() || '_all'}`,
+  /** Más módulos: detalle de un registro. */
+  moduleRecord: (key: string, id: number | string) => `modulos.${key}.detail.${id}`,
 };
 
 export function formatSavedAt(ts: number): string {

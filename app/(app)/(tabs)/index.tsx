@@ -5,6 +5,7 @@ import { api } from '../../../src/api/client';
 import type { Paginated, ReportSummary, ServiceItem } from '../../../src/api/types';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useOutbox } from '../../../src/context/OutboxContext';
+import { useModules } from '../../../src/features/modulos/useModules';
 import { useCachedFetch } from '../../../src/hooks/useCachedFetch';
 import { useResponsive } from '../../../src/hooks/useResponsive';
 import { cacheKeys } from '../../../src/lib/cache';
@@ -55,12 +56,20 @@ export default function HomeScreen() {
   const reports = useCachedFetch<Paginated<ReportSummary>>(canReports ? cacheKeys.homeReports : null, reportsFetcher);
   const servicesFetcher = useCallback(() => api.services({ from: today, to: today }), [today]);
   const services = useCachedFetch<ServiceItem[]>(cacheKeys.agendaToday(today), servicesFetcher);
+  // «Más módulos»: el servidor decide qué módulos ve el rol (no se filtra con permisos locales).
+  const modules = useModules();
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([refreshUser().catch(() => undefined), canReports ? reports.refresh() : null, services.refresh(), refreshOutbox()]);
+      await Promise.all([
+        refreshUser().catch(() => undefined),
+        canReports ? reports.refresh() : null,
+        services.refresh(),
+        modules.refresh(),
+        refreshOutbox(),
+      ]);
     } finally {
       setRefreshing(false);
     }
@@ -187,11 +196,23 @@ export default function HomeScreen() {
                   : toast.show({ kind: 'error', title: 'Solo administradores', message: 'Pide acceso a un administrador.' })
               }
             />,
-          ].map((card) => (
-            <View key={card.key} style={{ width: cols === 4 ? '23.5%' : '48.2%', flexGrow: 1 }}>
-              {card}
-            </View>
-          ))}
+            modules.visible ? (
+              <AccessCard
+                key="modulos"
+                icon="apps"
+                title="Más módulos"
+                subtitle={modules.modules.length ? `${plural(modules.modules.length, 'módulo', 'módulos')} · Solo consulta` : undefined}
+                loading={modules.loading && !modules.modules.length}
+                onPress={() => router.push('/modulos')}
+              />
+            ) : null,
+          ]
+            .filter((card): card is React.ReactElement => !!card)
+            .map((card) => (
+              <View key={card.key} style={{ width: cols === 4 ? '23.5%' : '48.2%', flexGrow: 1 }}>
+                {card}
+              </View>
+            ))}
         </View>
 
         {/* Resumen del día */}

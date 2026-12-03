@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useOutbox } from '../../../src/context/OutboxContext';
+import { useModules } from '../../../src/features/modulos/useModules';
 import { getOfficialPdfsUsage } from '../../../src/features/pdf/officialPdf';
 import { SectionLabel, SettingRow, SettingsCard, appVersion, formatMb, formatSync, useLastSync } from '../../../src/features/perfil/components';
 import { useOnline } from '../../../src/hooks/useOnline';
@@ -21,6 +22,7 @@ export default function PerfilScreen() {
   const online = useOnline();
   const toast = useToast();
   const { lastSync, reload: reloadSync } = useLastSync();
+  const modules = useModules(!isTablet);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -116,6 +118,27 @@ export default function PerfilScreen() {
             onPress={() => router.navigate('/bandeja')}
           />
         </SettingsCard>
+
+        {/* Más módulos (teléfono; en tablet está en el menú lateral) */}
+        {!isTablet && modules.visible ? (
+          <>
+            <SectionLabel>Consulta</SectionLabel>
+            <SettingsCard>
+              <SettingRow
+                icon="apps"
+                title="Más módulos"
+                subtitle={
+                  modules.modules.length
+                    ? `${modules.modules.length} ${modules.modules.length === 1 ? 'módulo' : 'módulos'} del panel · Solo consulta`
+                    : 'Cargando módulos…'
+                }
+                chevron
+                divider={false}
+                onPress={() => router.push('/modulos')}
+              />
+            </SettingsCard>
+          </>
+        ) : null}
 
         {/* Preferencias y aplicación */}
         <SectionLabel>Preferencias y aplicación</SectionLabel>
