@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { boxShadow, fontFamily, useTheme } from '../../theme';
 import { Button, type ButtonVariant } from '../atoms/Button';
 import { Icon, type IconName } from '../atoms/Icon';
@@ -42,27 +42,31 @@ export function DialogFrame({
   maxWidth?: number;
   children: React.ReactNode;
 }) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onRequestClose} statusBarTranslucent supportedOrientations={['portrait', 'landscape']}>
-      <View style={{ flex: 1, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={onRequestClose} accessibilityLabel="Cerrar" />
+      <View style={{ flex: 1, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center', padding: s(24) }}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onRequestClose} accessibilityLabel="Cerrar" />
         <View
           accessibilityViewIsModal
           style={{
             width: '100%',
-            maxWidth,
+            maxWidth: Math.max(maxWidth, s(maxWidth)),
+            maxHeight: '100%',
             backgroundColor: colors.card,
-            borderRadius: 16,
-            paddingTop: 24,
-            paddingHorizontal: 20,
-            paddingBottom: 20,
-            alignItems: 'center',
-            gap: 10,
+            borderRadius: s(16),
             boxShadow: boxShadow.dialog,
+            overflow: 'hidden',
           }}
         >
-          {children}
+          {/* Con letra grande (180 %) el contenido puede no caber: hace scroll en vez de cortarse. */}
+          <ScrollView
+            bounces={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingTop: s(24), paddingHorizontal: s(20), paddingBottom: s(20), alignItems: 'center', gap: s(10) }}
+          >
+            {children}
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -85,11 +89,11 @@ export function ConfirmDialog({
   onCancel,
   children,
 }: ConfirmDialogProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   const c = toneColors(danger ? 'err' : tone, colors);
   return (
     <DialogFrame visible={visible} onRequestClose={onCancel}>
-      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: s(52), height: s(52), borderRadius: s(26), backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={icon ?? (danger ? 'logout' : 'help')} size={26} color={c.fg} />
       </View>
       <Text size={19} style={{ fontFamily: fontFamily.bold }} align="center" accessibilityRole="header">
@@ -101,9 +105,9 @@ export function ConfirmDialog({
         </Text>
       ) : null}
       {children}
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 8, alignSelf: 'stretch' }}>
-        <Button title={cancelLabel} variant="secondary" onPress={onCancel} disabled={loading} style={{ flex: 1 }} />
-        <Button title={confirmLabel} variant={danger ? 'danger' : confirmVariant} onPress={onConfirm} loading={loading} style={{ flex: 1 }} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: s(10), marginTop: s(8), alignSelf: 'stretch' }}>
+        <Button title={cancelLabel} variant="secondary" onPress={onCancel} disabled={loading} style={{ flexGrow: 1, flexBasis: s(120) }} />
+        <Button title={confirmLabel} variant={danger ? 'danger' : confirmVariant} onPress={onConfirm} loading={loading} style={{ flexGrow: 1, flexBasis: s(120) }} />
       </View>
     </DialogFrame>
   );

@@ -12,8 +12,8 @@ import { useTheme } from '../../theme';
 import { Button, ConfirmDialog, EmptyState, Header, Icon, Screen, ScreenFooter, SectionLoader, Text, useToast } from '../../ui';
 import { FormRenderer } from './FormRenderer';
 import { useFormSchema, useModuleAbilities } from './hooks';
-import { initialValues, serverErrors, validate, type FormErrors, type FormValues } from './schema';
-import { submitForm } from './submit';
+import { initialValues, serverErrors, validate, withChange, type FormErrors, type FormValues } from './schema';
+import { responseWarnings, submitForm } from './submit';
 
 export interface ModuleFormScreenProps {
   module: string;
@@ -24,7 +24,8 @@ export interface ModuleFormScreenProps {
   moduleLabel?: string;
 }
 
-type Loaded = { values: FormValues; baseVersion: string | null; title?: string; errors?: FormErrors; message?: string };
+/** `record`: valores del servidor (`/valores`) para dependencias y `{has_value}` de secretos. */
+type Loaded = { values: FormValues; baseVersion: string | null; title?: string; errors?: FormErrors; message?: string; record?: FormValues | null };
 
 /** Alta / edición genérica de un registro a partir del esquema del módulo. */
 export function ModuleFormScreen({ module, mode, recordId, outboxId, moduleLabel }: ModuleFormScreenProps) {
@@ -64,7 +65,7 @@ export function ModuleFormScreen({ module, mode, recordId, outboxId, moduleLabel
           if (!e?.module) throw new Error('El envío ya no está en la Bandeja.');
           const src = e.module.formValues ?? e.module.data;
           const vals = mode === 'create' ? { ...initialValues(schema.fields, null, 'create'), ...src } : { ...initialValues(schema.fields, src, 'update'), ...src };
-          if (alive) setLoaded({ values: vals, baseVersion: e.module.baseVersion ?? null, title: e.module.title, errors: serverErrors(e.module.errors), message: e.lastError });
+          if (alive) setLoaded({ values: vals, baseVersion: e.module.baseVersion ?? null, title: e.module.title, errors: serverErrors(e.module.errors, schema.fields), message: e.lastError });
           return;
         }
         if (mode === 'create') {
@@ -76,7 +77,13 @@ export function ModuleFormScreen({ module, mode, recordId, outboxId, moduleLabel
         // Cambios en cola: se parte de lo último que capturó el usuario.
         if (rec?.pending && rec.pendingValues) {
           const cached = await getRecordValues(module, id).catch(() => null);
-          if (alive) setLoaded({ values: initialValues(schema.fields, rec.pendingValues, 'update'), baseVersion: cached?.version ?? rec.serverVersion ?? rec.version, title: rec.row.title });
+          if (alive)
+            setLoaded({
+              values: initialValues(schema.fields, rec.pendingValues, 'update'),
+              baseVersion: cached?.version ?? rec.serverVersion ?? rec.version,
+              title: rec.row.title,
+              record: cached?.values ?? null,
+            });
           return;
         }
         let v = null;
@@ -96,7 +103,7 @@ export function ModuleFormScreen({ module, mode, recordId, outboxId, moduleLabel
           }
           throw new Error('Necesitas internet para cargar este registro la primera vez.');
         }
-        if (alive) setLoaded({ values: initialValues(schema.fields, v.values, 'update'), baseVersion: v.version ?? rec?.version ?? null, title: rec?.row.title });
+        if (alive) setLoaded({ values: initialValues(schema.fields, v.values, 'update'), baseVersion: v.version ?? rec?.version ?? null, title: rec?.row.title, record: v.values });
       } catch (e) {
         if (alive) setLoadError(e instanceof Error ? e.message : 'No se pudo cargar el registro.');
       }
@@ -116,10 +123,13 @@ export function ModuleFormScreen({ module, mode, recordId, outboxId, moduleLabel
     setIsDirty(false);
   }, [loaded]);
 
+  const fieldsRef = useRef(schema?.fields ?? []);
+  fieldsRef.current = schema?.fields ?? [];
   const onChange = useCallback((key: string, v: unknown) => {
     if (!dirty.current) setIsDirty(true);
     dirty.current = true;
-    setValues((prev) => ({ ...prev, [key]: v }));
+    // Cambiar un campo limpia los que dependen de él (catálogos dependientes).
+    setValues((prev) => withChange(fieldsRef.current, prev, key, v));
     setErrors((prev) => {
       if (!Object.keys(prev).some((k) => k === key || k.startsWith(`${key}.`))) return prev;
       const next: FormErrors = {};
@@ -168,7 +178,12 @@ export function ModuleFormScreen({ module, mode, recordId, outboxId, moduleLabel
         outboxId,
       });
       if (out.kind === 'sent') {
-        toast.show({ kind: 'success', title: mode === 'create' ? `Guardado${out.title ? ` · ${out.title}` : ''}` : 'Cambios guardados' });
+        const warns = responseWarnings(out.response);
+        toast.show({
+          kind: warns.length ? 'warning' : 'success',
+          title: mode === 'create' ? `Guardado${out.title ? ` · ${out.title}` : ''}` : 'Cambios guardados',
+          message: warns.length ? warns.join(' ') : undefined,
+        });
         leaving.current = true;
         allowLeave();
         if (mode === 'create' && out.id && !isTablet && !outboxId) {
@@ -185,7 +200,7 @@ export function ModuleFormScreen({ module, mode, recordId, outboxId, moduleLabel
         toast.show({ kind: 'warning', title: 'El registro cambió en el servidor', message: 'Resuélvelo en la Bandeja de salida.' });
         goBack();
       } else {
-        const se = serverErrors(out.errors);
+        const se = serverErrors(out.errors, schema.fields);
         setErrors(se);
         setBanner(Object.keys(se).length ? null : out.message);
         toast.show({ kind: 'error', title: 'No se pudo guardar', message: out.message });
@@ -232,6 +247,8 @@ export function ModuleFormScreen({ module, mode, recordId, outboxId, moduleLabel
           onChange={onChange}
           errors={errors}
           mode={mode}
+          record={loaded.record ?? null}
+          recordId={mode === 'update' ? (recordId ?? null) : null}
           onScrollLock={setLocked}
           disabled={saving}
         />

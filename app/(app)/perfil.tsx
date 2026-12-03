@@ -75,7 +75,7 @@ export default function PerfilScreen() {
             boxShadow: cardShadow,
           }}
         >
-          <Avatar name={user?.name} size={sc(64)} color={colors.brand} />
+          <Avatar name={user?.name} size={64} color={colors.brand} />
           <View style={{ flex: 1, gap: sc(4), minWidth: 0 }}>
             <Text variant="title1" style={typography.title1} numberOfLines={2}>
               {user?.name ?? 'Usuario'}

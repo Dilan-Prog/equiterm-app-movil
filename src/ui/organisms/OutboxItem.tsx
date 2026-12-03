@@ -45,23 +45,23 @@ const LABEL: Record<OutboxItemStatus, string> = { pending: 'Pendiente', sending:
 
 /** Elemento de bandeja (O·06): Pendiente · Enviando (barra) · Enviado · Error (mensaje + Reintentar). */
 export function OutboxItem({ title, subtitle, status, progress = 0, errorMessage, icon = 'description', onRetry, action, onPress, style }: OutboxItemProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   return (
     <Pressable
       disabled={!onPress}
       onPress={onPress}
-      style={[{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 14, gap: 10 }, style]}
+      style={[{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: s(12), padding: s(14), gap: s(10) }, style]}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: s(12) }}>
+        <View style={{ width: s(40), height: s(40), borderRadius: s(10), backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={icon} size={22} />
         </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: s(140), minWidth: 0 }}>
           <Text size={15} style={{ fontFamily: fontFamily.semibold }} numberOfLines={2}>
             {title}
           </Text>
           {subtitle ? (
-            <Text size={13} color="muted" numberOfLines={1}>
+            <Text size={13} color="muted" numberOfLines={2}>
               {subtitle}
             </Text>
           ) : null}
@@ -70,8 +70,8 @@ export function OutboxItem({ title, subtitle, status, progress = 0, errorMessage
       </View>
       {status === 'sending' ? <ProgressBar value={progress} tone="info" showLabel /> : null}
       {status === 'failed' ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1, flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: s(12) }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: s(160), flexDirection: 'row', gap: s(6), alignItems: 'flex-start' }}>
             <Icon name="error" size={18} color="err" />
             <Text size={13} color="err" style={{ flex: 1 }}>
               {errorMessage || 'No se pudo enviar.'}

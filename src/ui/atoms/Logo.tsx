@@ -19,8 +19,8 @@ const LOGO_WHITE_TEXT = require('../../../assets/brand/equiterm-logo-blanco-colo
 
 /** Logotipo oficial de Equiterm Industries (mismo archivo que usa el panel web). */
 export function Logo({ size = 'lg', onDark, style }: LogoProps) {
-  const { isDark } = useTheme();
-  const h = HEIGHT[size];
+  const { isDark, s } = useTheme();
+  const h = s(HEIGHT[size]);
   const white = onDark ?? isDark;
   return (
     <View style={style} accessible accessibilityRole="image" accessibilityLabel="Equiterm Industries">

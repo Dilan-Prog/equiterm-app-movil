@@ -23,6 +23,8 @@ export interface User {
 export interface LoginResponse {
   token: string;
   user: User;
+  /** ISO 8601: vencimiento del token (`MOBILE_TOKEN_DAYS`, 90 días). */
+  expires_at?: string | null;
 }
 
 export interface CustomerRef {

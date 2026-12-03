@@ -17,9 +17,9 @@ export interface BadgeProps {
 
 /** Insignia de pendientes (A·06), fondo brand. */
 export function Badge({ count, size = 'md', bordered, borderColor, style }: BadgeProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   if (!count || count <= 0) return null;
-  const h = size === 'sm' ? 19 : size === 'lg' ? 26 : 22;
+  const h = s(size === 'sm' ? 19 : size === 'lg' ? 26 : 22);
   const fs = size === 'sm' ? 11 : size === 'lg' ? 13 : 12;
   const withBorder = bordered ?? size === 'sm';
   return (
@@ -30,16 +30,16 @@ export function Badge({ count, size = 'md', bordered, borderColor, style }: Badg
           minWidth: h,
           height: h,
           borderRadius: h / 2,
-          paddingHorizontal: size === 'sm' ? 5 : size === 'lg' ? 8 : 7,
+          paddingHorizontal: s(size === 'sm' ? 5 : size === 'lg' ? 8 : 7),
           backgroundColor: colors.brand,
           alignItems: 'center',
           justifyContent: 'center',
         },
-        withBorder ? { borderWidth: 2, borderColor: borderColor ?? colors.card } : null,
+        withBorder ? { borderWidth: s(2), borderColor: borderColor ?? colors.card } : null,
         style,
       ]}
     >
-      <Text size={fs} style={{ fontFamily: fontFamily.bold, color: '#ffffff', lineHeight: fs + 3 }} tabular>
+      <Text size={fs} style={{ fontFamily: fontFamily.bold, color: colors.onBrand, lineHeight: fs + 3 }} tabular>
         {count > 99 ? '99+' : String(count)}
       </Text>
     </View>

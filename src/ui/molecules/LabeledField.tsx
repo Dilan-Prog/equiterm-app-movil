@@ -1,5 +1,6 @@
 import React, { forwardRef } from 'react';
 import { View, type StyleProp, type TextInputInstance, type ViewStyle } from 'react-native';
+import { useTheme } from '../../theme';
 import { Icon } from '../atoms/Icon';
 import { Text } from '../atoms/Text';
 import { TextField, type TextFieldProps } from '../atoms/TextField';
@@ -22,12 +23,13 @@ export const LabeledField = forwardRef<TextInputInstance, LabeledFieldProps>(fun
   { label, hint, error, containerStyle, children, invalid, ...field },
   ref,
 ) {
+  const { s } = useTheme();
   return (
-    <View style={[{ gap: 6 }, containerStyle]}>
+    <View style={[{ gap: s(6) }, containerStyle]}>
       <Text variant="label">{label}</Text>
       {children ?? <TextField ref={ref} invalid={invalid || !!error} accessibilityLabel={label} {...field} />}
       {error ? (
-        <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }} accessibilityRole="alert">
+        <View style={{ flexDirection: 'row', gap: s(4), alignItems: 'center' }} accessibilityRole="alert">
           <Icon name="error" filled={false} size={16} color="err" />
           <Text variant="caption" color="err" style={{ flex: 1 }}>
             {error}

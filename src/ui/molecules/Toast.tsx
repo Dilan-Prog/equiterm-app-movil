@@ -1,9 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSystemUiSync } from '../../components/SystemUiSync';
 import { boxShadow, fontFamily, useTheme } from '../../theme';
 import { Icon, type IconName } from '../atoms/Icon';
 import { Text } from '../atoms/Text';
+import { PortalProvider } from '../organisms/Portal';
 
 export type ToastKind = 'success' | 'error' | 'info' | 'warning';
 
@@ -33,7 +35,7 @@ const KIND: Record<ToastKind, { icon: IconName; bg: 'okBg' | 'errBg' | 'infoBg' 
 
 /** Aviso (M·09), presentacional. Para mostrarlo usa `useToast().show(...)`. */
 export function Toast({ kind = 'success', title, message, onClose, action, style }: ToastProps) {
-  const { colors } = useTheme();
+  const { colors, s, touch } = useTheme();
   const k = KIND[kind];
   return (
     <View
@@ -44,27 +46,28 @@ export function Toast({ kind = 'success', title, message, onClose, action, style
           backgroundColor: colors.card,
           borderWidth: 1,
           borderColor: colors.line,
-          borderRadius: 12,
+          borderRadius: s(12),
           boxShadow: boxShadow.lg,
-          paddingVertical: 12,
-          paddingLeft: 14,
-          paddingRight: onClose ? 6 : 14,
+          paddingVertical: s(12),
+          paddingLeft: s(14),
+          paddingRight: s(onClose ? 6 : 14),
           flexDirection: 'row',
+          flexWrap: 'wrap',
           alignItems: 'flex-start',
-          gap: 10,
+          gap: s(10),
         },
         style,
       ]}
     >
-      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors[k.bg], alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: s(32), height: s(32), borderRadius: s(16), backgroundColor: colors[k.bg], alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={k.icon} size={20} color={colors[k.fg]} />
       </View>
-      <View style={{ flex: 1, minWidth: 0, paddingTop: 1 }}>
+      <View style={{ flex: 1, minWidth: s(160), paddingTop: 1 }}>
         <Text size={15} style={{ fontFamily: fontFamily.semibold }}>
           {title}
         </Text>
         {message ? (
-          <Text variant="caption" color="muted" style={{ marginTop: 2, lineHeight: 18 }}>
+          <Text variant="caption" color="muted" style={{ marginTop: s(2), lineHeight: 18 }}>
             {message}
           </Text>
         ) : null}
@@ -76,10 +79,11 @@ export function Toast({ kind = 'success', title, message, onClose, action, style
           accessibilityLabel={action.label}
           hitSlop={4}
           style={({ pressed }) => ({
-            minHeight: 40,
-            paddingHorizontal: 10,
-            marginTop: -4,
-            borderRadius: 8,
+            minHeight: touch(40),
+            paddingHorizontal: s(10),
+            marginTop: -s(4),
+            marginLeft: 'auto',
+            borderRadius: s(8),
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: pressed ? colors.brandSoft : 'transparent',
@@ -95,7 +99,7 @@ export function Toast({ kind = 'success', title, message, onClose, action, style
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Cerrar aviso"
-          style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginTop: -4 }}
+          style={{ width: touch(40), height: touch(40), alignItems: 'center', justifyContent: 'center', marginTop: -s(4) }}
         >
           <Icon name="close" size={20} color="muted" />
         </Pressable>
@@ -123,10 +127,13 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 /**
  * Proveedor de avisos. Muestra un aviso a la vez, arriba (bajo el encabezado /
- * barra de estado), se va solo a los 3.4 s.
+ * barra de estado), se va solo a los 3.4 s. También monta la capa raíz de las
+ * hojas (`PortalProvider`, ver `organisms/Portal.tsx`).
  */
 export function ToastProvider({ children, topOffset = 8 }: { children: React.ReactNode; topOffset?: number }) {
   const insets = useSafeAreaInsets();
+  // Fondo de la ventana y modo noche nativo acordes al tema (expo-system-ui, anotación 3).
+  useSystemUiSync();
   const [toast, setToast] = useState<(ShowToastOptions & { id: number }) | null>(null);
   const anim = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -159,7 +166,8 @@ export function ToastProvider({ children, topOffset = 8 }: { children: React.Rea
 
   return (
     <ToastContext.Provider value={value}>
-      {children}
+      {/* Capa raíz de hojas (`Sheet`): sobre la app y bajo los avisos. */}
+      <PortalProvider>{children}</PortalProvider>
       {toast ? (
         <Animated.View
           pointerEvents="box-none"

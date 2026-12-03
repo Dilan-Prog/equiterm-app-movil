@@ -5,7 +5,7 @@ import { useResponsive } from '../../hooks/useResponsive';
 import { useTheme } from '../../theme';
 import { Icon, Text } from '../../ui';
 import { FieldControl, type FieldEnv } from './FormFields';
-import { groupBySection, matchesVisibleWhen, type FormErrors, type FormValues } from './schema';
+import { groupBySection, isFieldShown, type FormErrors, type FormValues } from './schema';
 
 export interface FormRendererProps {
   module: string;
@@ -16,8 +16,10 @@ export interface FormRendererProps {
   mode: 'create' | 'update';
   /** `accion.` para los campos del diálogo de una acción. */
   catalogPrefix?: string;
-  /** Valores actuales del registro (`filter_by_record`). */
+  /** Valores actuales del registro (`values`: dependencias que no son campos, `{has_value}`). */
   record?: FormValues | null;
+  /** Id del registro abierto (`record_id` de catálogos con `filter_by_record`). */
+  recordId?: string | null;
   disabled?: boolean;
   onScrollLock?: (locked: boolean) => void;
   /** Sin tarjetas por sección (diálogos). */
@@ -25,21 +27,23 @@ export interface FormRendererProps {
 }
 
 /** Errores que no corresponden a ningún campo visible (se muestran arriba). */
-export function orphanErrors(fields: FormField[], values: FormValues, errors: FormErrors): string[] {
-  const visible = new Set(fields.filter((f) => !f.hidden && matchesVisibleWhen(f.visible_when, values)).map((f) => f.key));
+export function orphanErrors(fields: FormField[], values: FormValues, errors: FormErrors, mode: 'create' | 'update' = 'create'): string[] {
+  const visible = new Set(fields.filter((f) => isFieldShown(f, values, mode)).map((f) => f.key));
   return Object.entries(errors)
     .filter(([k]) => !visible.has(k.split('.')[0]))
     .map(([, v]) => v);
 }
 
 /** Formulario genérico a partir del esquema: secciones, ayuda, visible_when y errores por campo. */
-export function FormRenderer({ module, fields, values, onChange, errors = {}, mode, catalogPrefix = '', record = null, disabled, onScrollLock, plain }: FormRendererProps) {
+export function FormRenderer({ module, fields, values, onChange, errors = {}, mode, catalogPrefix = '', record = null, recordId = null, disabled, onScrollLock, plain }: FormRendererProps) {
   const { colors, cardShadow } = useTheme();
   const { isTablet } = useResponsive();
-  const env: FieldEnv = { module, catalogPrefix, form: values, record, disabled, onScrollLock };
-  const shown = fields.filter((f) => !f.hidden && matchesVisibleWhen(f.visible_when, values));
+  const labels: Record<string, string> = {};
+  for (const f of fields) labels[f.key] = f.label;
+  const env: FieldEnv = { module, catalogPrefix, form: values, record, recordId, labels, mode, disabled, onScrollLock };
+  const shown = fields.filter((f) => isFieldShown(f, values, mode));
   const groups = groupBySection(shown);
-  const orphans = orphanErrors(fields, values, errors);
+  const orphans = orphanErrors(fields, values, errors, mode);
 
   const renderField = (f: FormField) => {
     const readOnly = mode === 'update' && !!f.readonly_on_update;

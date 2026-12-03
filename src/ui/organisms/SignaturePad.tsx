@@ -41,8 +41,9 @@ export function SignaturePad({
   placeholder = 'Firme aquí con el dedo',
   style,
 }: SignaturePadProps) {
-  const { colors } = useTheme();
+  const { colors, s, touch } = useTheme();
   const r = useResponsive();
+  // El lienzo no escala con «Tamaño de la app» (la firma es un trazo en dp).
   const h = height ?? (r.isTablet ? 300 : 220);
   const [paths, setPaths] = useState<string[]>([]);
   const [current, setCurrent] = useState('');
@@ -100,7 +101,7 @@ export function SignaturePad({
   };
 
   return (
-    <View style={[{ gap: 10 }, style]}>
+    <View style={[{ gap: s(10) }, style]}>
       <View
         onLayout={(e: LayoutChangeEvent) => {
           size.current = { width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height };
@@ -135,16 +136,16 @@ export function SignaturePad({
         </Svg>
       </View>
       {accepted ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(6) }}>
           <Icon name="check_circle" size={20} color="ok" />
           <Text size={14} color="ok" style={{ fontFamily: fontFamily.semibold }}>
             Firma aceptada
           </Text>
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button title="Limpiar" icon="ink_eraser" variant="secondary" size="md" onPress={clear} disabled={empty} style={{ flex: 1, height: 48 }} />
-        <Button title="Aceptar" icon="check" variant="dark" size="md" onPress={accept} disabled={empty} style={{ flex: 1, height: 48 }} />
+      <View style={{ flexDirection: 'row', gap: s(8) }}>
+        <Button title="Limpiar" icon="ink_eraser" variant="secondary" size="md" onPress={clear} disabled={empty} style={{ flex: 1, minHeight: touch(48) }} />
+        <Button title="Aceptar" icon="check" variant="dark" size="md" onPress={accept} disabled={empty} style={{ flex: 1, minHeight: touch(48) }} />
       </View>
     </View>
   );

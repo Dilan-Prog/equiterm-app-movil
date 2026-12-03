@@ -13,6 +13,7 @@ import { ActionSheet, type PendingOperation } from '../formularios/ActionSheet';
 import { useFormSchema, useModuleAbilities } from '../formularios/hooks';
 import { Notice } from '../formularios/ModuleFormScreen';
 import { matchesVisibleWhen, type FormValues } from '../formularios/schema';
+import { responseWarnings } from '../formularios/submit';
 import { CachedNotice } from '../reportes/components/States';
 import { ChildSectionCard, FieldsCard, RecordDetailSkeleton } from './components';
 import { useLocalRecord, useRecordValues } from './useLocalModule';
@@ -83,7 +84,9 @@ export function ModuleRecordDetail({ moduleKey, id: rawId, initialTitle, moduleL
     setOperation(null);
     const what = op.kind === 'delete' ? 'Registro eliminado' : `${op.action.label}: listo`;
     if (out.kind === 'sent') {
-      toast.show({ kind: 'success', title: what });
+      // Avisos no bloqueantes del servidor (p. ej. «Correo de prueba enviado a …»).
+      const warns = responseWarnings(out.response);
+      toast.show({ kind: warns.length ? 'warning' : 'success', title: what, message: warns.length ? warns.join(' ') : undefined });
       if (op.kind === 'delete') (onDeleted ?? back)();
     } else if (out.kind === 'queued') {
       toast.show({ kind: 'info', title: 'Guardado en la Bandeja', message: 'Se enviará automáticamente al reconectar.' });

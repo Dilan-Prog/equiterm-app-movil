@@ -21,7 +21,7 @@ export interface ConnectionBannerProps {
  * La app ya lo muestra globalmente (ver `useConnectionBanner`); no lo repitas en pantallas.
  */
 export function ConnectionBanner({ state, pendingCount = 0, message, style }: ConnectionBannerProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   const offline = state === 'offline';
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -44,11 +44,12 @@ export function ConnectionBanner({ state, pendingCount = 0, message, style }: Co
       accessibilityLiveRegion="polite"
       style={[
         {
-          height: 40,
+          minHeight: s(40),
+          paddingVertical: s(4),
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 8,
-          paddingHorizontal: 16,
+          gap: s(8),
+          paddingHorizontal: s(16),
           backgroundColor: offline ? colors.warnBg : colors.okBg,
           borderBottomWidth: 1,
           borderBottomColor: colors.line,
@@ -63,7 +64,7 @@ export function ConnectionBanner({ state, pendingCount = 0, message, style }: Co
           <Icon name="sync" size={20} color={fg} />
         </Animated.View>
       )}
-      <Text size={14} style={{ fontFamily: fontFamily.semibold, color: fg, flex: 1 }} numberOfLines={1}>
+      <Text size={14} style={{ fontFamily: fontFamily.semibold, color: fg, flex: 1 }} numberOfLines={2}>
         {text}
       </Text>
     </View>

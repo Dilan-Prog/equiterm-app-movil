@@ -3,7 +3,7 @@
  * validación en el teléfono, conversión al `data` del contrato y vista
  * optimista del registro mientras espera en la Bandeja.
  */
-import type { FormField, FormOption, VisibleWhen } from '../../api/forms';
+import type { CatalogContext, FormField, FormOption, VisibleWhen } from '../../api/forms';
 import type { ModuleField, ModuleRecordDetail, ModuleRecordSummary } from '../../api/types';
 import type { LocalFile } from '../../lib/moduleWrites';
 
@@ -73,6 +73,8 @@ export function isEmpty(v: unknown): boolean {
 /** Convierte un valor del servidor (o `default`) a la forma que usa el formulario. */
 export function toFormValue(f: FormField, raw: unknown): unknown {
   if (raw === undefined || raw === null) return emptyValue(f);
+  // Solo escritura: el servidor nunca manda el valor (a lo más `{has_value}`).
+  if (f.write_only && typeof raw === 'object') return emptyValue(f);
   switch (f.type) {
     case 'number':
     case 'integer':
@@ -142,26 +144,125 @@ export function actionInitialValues(fields: FormField[], record: FormValues | nu
   return out;
 }
 
-/** Filtro del catálogo (`filter_by_record` / `filter_by_field`) con los valores actuales. */
-export function catalogFilter(f: FormField, form: FormValues, record: FormValues | null): Record<string, string> | null {
-  const out: Record<string, string> = {};
-  for (const [col, src] of Object.entries(f.filter_by_record ?? {})) {
-    const v = record?.[src];
-    if (v !== undefined && v !== null && v !== '') out[col] = String(v);
-  }
-  for (const [col, src] of Object.entries(f.filter_by_field ?? {})) {
-    const v = form[src];
-    if (v !== undefined && v !== null && v !== '' && !Array.isArray(v)) out[col] = String(v);
-  }
-  return Object.keys(out).length ? out : null;
+/* ------------------------------------------------------------------ */
+/* Catálogos dependientes (§ 1.1: depends_on / filter_by_record)        */
+/* ------------------------------------------------------------------ */
+
+export function isDependent(f: FormField): boolean {
+  return !!f.filter_by_record || (Array.isArray(f.depends_on) && f.depends_on.length > 0);
 }
 
-/** El catálogo depende de otro campo que aún no tiene valor. */
-export function missingFilterField(f: FormField, form: FormValues): string | null {
-  for (const src of Object.values(f.filter_by_field ?? {})) {
-    if (isEmpty(form[src])) return src;
+export interface CatalogRequest {
+  /** `record_id` y `depends[campo]` para el catálogo (y su caché local). */
+  ctx: CatalogContext;
+  /** Falta algo para pedir el catálogo: mensaje para el usuario («Elige primero X»). */
+  blocked: string | null;
+}
+
+/**
+ * Contexto del catálogo de un `relation` con los valores actuales.
+ * `form` = valores del renglón encima de los del formulario/diálogo (así el
+ * hermano del renglón gana); si el campo no existe en el formulario se toma
+ * del registro (`values`). `labels` da el nombre del campo para el aviso.
+ */
+export function catalogRequest(
+  f: FormField,
+  form: FormValues,
+  record: FormValues | null,
+  recordId: string | null | undefined,
+  labels?: Record<string, string>,
+): CatalogRequest {
+  const depends: Record<string, string> = {};
+  let blocked: string | null = null;
+  for (const k of Array.isArray(f.depends_on) ? f.depends_on : []) {
+    const v = Object.prototype.hasOwnProperty.call(form, k) ? form[k] : record?.[k];
+    const name = labels?.[k] ?? k;
+    if (isEmpty(v) || Array.isArray(v) || (typeof v === 'object' && v !== null)) {
+      blocked ??= `Elige primero «${name}».`;
+      continue;
+    }
+    const s = typeof v === 'boolean' ? (v ? '1' : '0') : String(v);
+    if (s.startsWith('local:')) {
+      blocked ??= `Disponible cuando se envíe lo elegido en «${name}».`;
+      continue;
+    }
+    depends[k] = s;
   }
-  return null;
+  let id: string | null = null;
+  if (f.filter_by_record) {
+    if (!recordId || String(recordId).startsWith('local:')) blocked ??= 'Disponible cuando el registro ya esté guardado en el servidor.';
+    else id = String(recordId);
+  }
+  return { ctx: { recordId: id, depends: Object.keys(depends).length ? depends : null }, blocked };
+}
+
+/** Clave de caché local de un catálogo: una por combinación de registro y dependencias. */
+export function catalogCacheKey(field: string, ctx?: CatalogContext | null): string {
+  const parts: string[] = [];
+  if (ctx?.recordId) parts.push(`record_id=${ctx.recordId}`);
+  for (const [k, v] of Object.entries(ctx?.depends ?? {}).sort(([a], [b]) => a.localeCompare(b))) parts.push(`depends[${k}]=${v}`);
+  return parts.length ? `${field}?${parts.join('&')}` : field;
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
+/** Valores de un renglón tras cambiar `key`: limpia los subcampos que dependen de él (en cadena). */
+export function withRowChange(line: FormField, row: FormValues, key: string, v: unknown): FormValues {
+  const next: FormValues = { ...row, [key]: v };
+  if (sameValue(row[key], v)) return next;
+  const sub = line.fields ?? [];
+  const queue = [key];
+  const cleared = new Set<string>();
+  while (queue.length) {
+    const k = queue.shift()!;
+    for (const s of sub) {
+      if (cleared.has(s.key) || !s.depends_on?.includes(k)) continue;
+      cleared.add(s.key);
+      next[s.key] = emptyValue(s);
+      queue.push(s.key);
+    }
+  }
+  return next;
+}
+
+/**
+ * Valores del formulario tras cambiar `key`: limpia los campos (y subcampos
+ * de renglones sin un hermano con ese nombre) cuyo catálogo depende de él.
+ */
+export function withChange(fields: FormField[], values: FormValues, key: string, v: unknown): FormValues {
+  const next: FormValues = { ...values, [key]: v };
+  if (sameValue(values[key], v)) return next;
+  const queue = [key];
+  const cleared = new Set<string>();
+  while (queue.length) {
+    const k = queue.shift()!;
+    for (const f of fields) {
+      if (f.depends_on?.includes(k) && !cleared.has(f.key)) {
+        cleared.add(f.key);
+        next[f.key] = emptyValue(f);
+        queue.push(f.key);
+      }
+      if (f.type === 'lines' && Array.isArray(next[f.key])) {
+        const sub = f.fields ?? [];
+        if (sub.some((s) => s.key === k)) continue; // el hermano del renglón manda
+        const deps = sub.filter((s) => s.depends_on?.includes(k));
+        if (!deps.length) continue;
+        next[f.key] = (next[f.key] as FormValues[]).map((row) => {
+          let r: FormValues = { ...(row ?? {}) };
+          for (const s of deps) if (!isEmpty(r[s.key])) r = withRowChange(f, r, s.key, emptyValue(s));
+          return r;
+        });
+      }
+    }
+  }
+  return next;
 }
 
 /** Nuevo renglón de `lines` con los `default` de los subcampos. */
@@ -195,9 +296,16 @@ export function matchesVisibleWhen(rule: VisibleWhen | null | undefined, values:
   return true;
 }
 
-export function isFieldVisible(f: FormField, values: FormValues, mode: 'create' | 'update'): boolean {
-  if (mode === 'update' && f.readonly_on_update) return true; // se muestra, de solo lectura
+/** Se muestra en el formulario (no `hidden`, cumple `visible_when`, no es `readonly_on_create` al crear). */
+export function isFieldShown(f: FormField, values: FormValues, mode: 'create' | 'update'): boolean {
+  if (f.hidden) return false;
+  if (mode === 'create' && f.readonly_on_create) return false;
   return matchesVisibleWhen(f.visible_when, values);
+}
+
+/** En edición vacío = conservar (`secret` y `write_only`). */
+export function keepsWhenEmpty(f: FormField): boolean {
+  return f.type === 'secret' || !!f.write_only;
 }
 
 /* ------------------------------------------------------------------ */
@@ -236,7 +344,7 @@ export function parseNumber(v: unknown): number | null {
 
 function validateField(f: FormField, v: unknown, mode: 'create' | 'update'): string | null {
   const t = f.type;
-  const required = !!f.required && !(t === 'secret' && mode === 'update') && !(mode === 'update' && f.readonly_on_update);
+  const required = !!f.required && !(keepsWhenEmpty(f) && mode === 'update') && !(mode === 'update' && f.readonly_on_update);
   if (isEmpty(v)) {
     return required ? (t === 'photo' || t === 'photos' ? 'Agrega una foto.' : t === 'signature' ? 'Falta la firma.' : 'Este campo es obligatorio.') : null;
   }
@@ -280,9 +388,8 @@ function validateField(f: FormField, v: unknown, mode: 'create' | 'update'): str
 export function validate(fields: FormField[], values: FormValues, mode: 'create' | 'update'): FormErrors {
   const errors: FormErrors = {};
   for (const f of fields) {
-    if (!matchesVisibleWhen(f.visible_when, values)) continue;
+    if (!isFieldShown(f, values, mode)) continue;
     if (mode === 'update' && f.readonly_on_update) continue;
-    if (f.hidden) continue;
     const v = values[f.key];
     const e = validateField(f, v, mode);
     if (e) errors[f.key] = e;
@@ -300,13 +407,26 @@ export function validate(fields: FormField[], values: FormValues, mode: 'create'
   return errors;
 }
 
-/** Errores 422 del servidor → `{campo: mensaje}` (quita el prefijo `data.`). */
-export function serverErrors(errors: Record<string, string[]> | undefined | null): FormErrors {
+/**
+ * Errores 422 del servidor → `{ruta: mensaje}`. El contrato final manda la ruta
+ * del campo sin prefijo (`customer_id`, `items.0.supplier_id`); por compatibilidad
+ * se quitan `data.`/`files.` si llegan. Con `fields`, las rutas se ajustan a lo
+ * que pinta el formulario: `photos.0` → `photos`; `items.0.fotos.1` → `items.0.fotos`.
+ */
+export function serverErrors(errors: Record<string, string[] | string> | undefined | null, fields?: FormField[]): FormErrors {
   const out: FormErrors = {};
   if (!errors) return out;
   for (const [k, v] of Object.entries(errors)) {
-    const key = k.replace(/^data\./, '').replace(/^files\./, '');
-    if (Array.isArray(v) && v[0]) out[key] = v[0];
+    const msg = Array.isArray(v) ? v[0] : typeof v === 'string' ? v : undefined;
+    if (!msg) continue;
+    let key = k.replace(/^(data|files)\./, '');
+    if (fields) {
+      const parts = key.split('.');
+      const f = fields.find((x) => x.key === parts[0]);
+      if (f && f.type !== 'lines' && parts.length > 1) key = f.key;
+      else if (f && f.type === 'lines' && parts.length > 3 && /^\d+$/.test(parts[1])) key = parts.slice(0, 3).join('.');
+    }
+    if (!out[key]) out[key] = String(msg);
   }
   return out;
 }
@@ -362,9 +482,11 @@ function convert(f: FormField, v: unknown): unknown {
         for (const [k, val] of Object.entries(r)) if (!(f.fields ?? []).some((s) => s.key === k)) out[k] = val;
         for (const s of f.fields ?? []) {
           if (s.type === 'photo' || s.type === 'photos' || s.type === 'file') {
-            // Archivos dentro de renglones: solo se conservan los del servidor.
-            const val = r[s.key];
-            out[s.key] = Array.isArray(val) ? val.filter((x) => !isLocalFile(x)) : isLocalFile(val) ? null : val;
+            // Archivos dentro de renglones: los existentes se ignoran en el
+            // servidor (§ 3.1) y no hay ruta para subir nuevos: no se mandan.
+            delete out[s.key];
+          } else if (keepsWhenEmpty(s) && isEmpty(r[s.key])) {
+            delete out[s.key];
           } else out[s.key] = convert(s, r[s.key]);
         }
         return out;
@@ -384,22 +506,30 @@ export function toPayload(fields: FormField[], values: FormValues, mode: 'create
   const data: Record<string, unknown> = {};
   const files: LocalFile[] = [];
   for (const f of fields) {
+    // `hidden` sí se manda (la app lo llena sola); `visible_when` y `readonly_on_*` no.
     if (!matchesVisibleWhen(f.visible_when, values)) continue;
     if (mode === 'update' && f.readonly_on_update) continue;
+    if (mode === 'create' && f.readonly_on_create) continue;
     const v = values[f.key];
-    if (f.type === 'secret') {
-      if (!isEmpty(v)) data[f.key] = String(v);
-      continue; // vacío = conservar
+    if (keepsWhenEmpty(f)) {
+      if (isEmpty(v)) continue; // vacío = conservar
+      data[f.key] = f.type === 'secret' ? String(v) : convert(f, v);
+      continue;
     }
+    // Fotos y archivos (§ 3.1): solo se agregan. Los existentes no se mandan
+    // (el servidor los ignora); para quitarlos están las acciones del módulo.
     if (f.type === 'photo' || f.type === 'file') {
       if (isLocalFile(v)) files.push({ key: f.key, uri: v.uri, name: v.name, type: v.type });
-      else data[f.key] = v ?? null;
       continue;
     }
     if (f.type === 'photos') {
       const list = Array.isArray(v) ? v : [];
       for (const x of list) if (isLocalFile(x)) files.push({ key: f.key, uri: x.uri, name: x.name, type: x.type, multiple: true });
-      data[f.key] = list.filter((x) => !isLocalFile(x));
+      continue;
+    }
+    if (f.type === 'signature') {
+      // Solo una firma nueva (data URI); la guardada no se reenvía.
+      if (typeof v === 'string' && v.startsWith('data:')) data[f.key] = v;
       continue;
     }
     data[f.key] = convert(f, v);
@@ -480,7 +610,7 @@ export function optimisticFields(fields: FormField[], values: FormValues, lookup
   for (const f of fields) {
     if (!matchesVisibleWhen(f.visible_when, values)) continue;
     const v = values[f.key];
-    if (isEmpty(v) || f.type === 'secret' || f.hidden) continue;
+    if (isEmpty(v) || f.type === 'secret' || f.write_only || f.hidden) continue;
     const value = displayValue(f, v, lookup);
     const type = detailType(f);
     out.push({ label: f.label, type: type === 'image' && isLocalFile(v) ? 'text' : type, value });

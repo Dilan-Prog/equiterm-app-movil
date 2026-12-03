@@ -45,28 +45,41 @@ export function resolveIconName(name: IconName, filled = true): GlyphName {
 
 export interface IconProps {
   name: IconName;
-  /** 17 metadatos · 20 listas/botones · 22 campos · 24 navegación (default 24). */
+  /**
+   * Tamaño al 100 %: 17 metadatos · 20 listas/botones · 22 campos · 24 navegación (default 24).
+   * Se multiplica por «Tamaño de la app»: no le pases valores ya escalados.
+   */
   size?: number;
   /** Token de color o color literal (default `ink`). */
   color?: ColorToken | (string & {});
   /** MaterialIcons es relleno por defecto; `false` usa la variante outline cuando existe. */
   filled?: boolean;
   style?: StyleProp<TextStyle>;
+  /** Con etiqueta el ícono se anuncia; sin ella es decorativo y queda oculto a lectores de pantalla. */
   accessibilityLabel?: string;
 }
 
-/** Ícono (Material Symbols Rounded ≈ MaterialIcons de @expo/vector-icons). */
+/**
+ * Ícono (Material Symbols Rounded ≈ MaterialIcons de @expo/vector-icons).
+ * Escala con «Tamaño de la app». Sin `accessibilityLabel` es decorativo: se oculta
+ * a TalkBack/VoiceOver para que el glifo no se lea como «,» dentro de la etiqueta
+ * de la fila o botón que lo contiene (anotación 8).
+ */
 export function Icon({ name, size = 24, color = 'ink', filled = true, style, accessibilityLabel }: IconProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   const c = (colors as Record<string, string>)[color] ?? color;
+  const decorative = !accessibilityLabel;
   return (
     <MaterialIcons
       name={resolveIconName(name, filled)}
-      size={size}
+      size={s(size)}
       color={c}
       style={style}
       accessibilityLabel={accessibilityLabel}
-      accessible={!!accessibilityLabel}
+      accessible={!decorative}
+      accessibilityRole={decorative ? undefined : 'image'}
+      importantForAccessibility={decorative ? 'no-hide-descendants' : 'yes'}
+      accessibilityElementsHidden={decorative}
     />
   );
 }

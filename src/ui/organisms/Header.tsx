@@ -49,7 +49,7 @@ export function Header({
   children,
   style,
 }: HeaderProps) {
-  const { colors } = useTheme();
+  const { colors, s, touch } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View
@@ -59,9 +59,9 @@ export function Header({
       ]}
     >
       {variant === 'large' ? (
-        <View style={{ paddingTop: 6, paddingHorizontal: 20, paddingBottom: 14, minHeight: 60, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-          {onBack ? <IconButton icon={backIcon} accessibilityLabel="Regresar" onPress={onBack} style={{ marginLeft: -14 }} /> : null}
-          <Text variant="display" accessibilityRole="header" style={{ flex: 1 }} numberOfLines={2}>
+        <View style={{ paddingTop: s(6), paddingHorizontal: s(20), paddingBottom: s(14), minHeight: s(60), flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', columnGap: s(12), rowGap: s(8) }}>
+          {onBack ? <IconButton icon={backIcon} accessibilityLabel="Regresar" onPress={onBack} style={{ marginLeft: -s(14) }} /> : null}
+          <Text variant="display" accessibilityRole="header" style={{ flexGrow: 1, flexShrink: 1, flexBasis: s(160) }} numberOfLines={2}>
             {title}
           </Text>
           {action ? (
@@ -70,18 +70,20 @@ export function Header({
               accessibilityRole="button"
               accessibilityLabel={action.label}
               style={({ pressed }) => ({
-                height: 44,
-                paddingLeft: action.icon ? 12 : 16,
-                paddingRight: 16,
-                borderRadius: 22,
+                minHeight: touch(44),
+                paddingLeft: s(action.icon ? 12 : 16),
+                paddingRight: s(16),
+                paddingVertical: s(4),
+                borderRadius: 999,
+                marginLeft: 'auto',
                 backgroundColor: pressed ? colors.brandSoftPressed : colors.brandSoft,
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 6,
+                gap: s(6),
               })}
             >
               {action.icon ? <Icon name={action.icon} size={22} color="brandInk" /> : null}
-              <Text size={15} style={{ fontFamily: fontFamily.semibold }} color="brandInk">
+              <Text size={15} style={{ fontFamily: fontFamily.semibold, flexShrink: 1 }} color="brandInk" numberOfLines={2}>
                 {action.label}
               </Text>
             </Pressable>
@@ -89,23 +91,23 @@ export function Header({
           {right}
         </View>
       ) : (
-        <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6 }}>
+        <View style={{ minHeight: Math.max(touch(), s(60)), paddingVertical: s(2), flexDirection: 'row', alignItems: 'center', gap: s(4), paddingHorizontal: s(6) }}>
           {onBack ? (
             <IconButton icon={backIcon} accessibilityLabel={backIcon === 'close' ? 'Cerrar' : 'Regresar'} onPress={onBack} />
           ) : (
-            <View style={{ width: alignLeft ? 10 : 48 }} />
+            <View style={{ width: alignLeft ? s(10) : touch() }} />
           )}
           <View style={{ flex: 1, minWidth: 0, alignItems: alignLeft ? 'flex-start' : 'center' }}>
-            <Text variant="title3" accessibilityRole="header" numberOfLines={1}>
+            <Text variant="title3" accessibilityRole="header" numberOfLines={2} align={alignLeft ? 'left' : 'center'}>
               {title}
             </Text>
             {subtitle ? (
-              <Text variant="legend" weight="regular" color="muted" numberOfLines={1}>
+              <Text variant="legend" weight="regular" color="muted" numberOfLines={2} align={alignLeft ? 'left' : 'center'}>
                 {subtitle}
               </Text>
             ) : null}
           </View>
-          {right ?? (alignLeft ? null : <View style={{ width: 48 }} />)}
+          {right ?? (alignLeft ? null : <View style={{ width: touch() }} />)}
         </View>
       )}
       {children}

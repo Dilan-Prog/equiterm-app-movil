@@ -18,7 +18,7 @@ export interface DataRowProps {
 
 /** Fila de dato horizontal (M·06, InfoRow): ícono + etiqueta + valor. Alto mín. 60 (ajustes, perfil). */
 export function DataRow({ label, value, icon, onPress, chevron, divider = true, style }: DataRowProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   return (
     <Pressable
       disabled={!onPress}
@@ -26,11 +26,14 @@ export function DataRow({ label, value, icon, onPress, chevron, divider = true, 
       accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [
         {
-          minHeight: 60,
-          paddingHorizontal: 16,
+          minHeight: s(60),
+          paddingHorizontal: s(16),
+          paddingVertical: s(8),
           flexDirection: 'row',
+          flexWrap: 'wrap',
           alignItems: 'center',
-          gap: 12,
+          columnGap: s(12),
+          rowGap: s(4),
           backgroundColor: pressed ? colors.soft : 'transparent',
         },
         divider ? { borderBottomWidth: 1, borderBottomColor: colors.line } : null,
@@ -38,11 +41,11 @@ export function DataRow({ label, value, icon, onPress, chevron, divider = true, 
       ]}
     >
       {icon ? <Icon name={icon} size={22} color={colors.muted} /> : null}
-      <Text variant="bodySm" style={{ flex: 1 }} numberOfLines={2}>
+      <Text variant="bodySm" style={{ flex: 1, minWidth: s(120) }} numberOfLines={3}>
         {label}
       </Text>
       {typeof value === 'string' || typeof value === 'number' ? (
-        <Text size={15} style={{ fontFamily: fontFamily.medium, flexShrink: 1 }} numberOfLines={2} align="right">
+        <Text size={15} style={{ fontFamily: fontFamily.medium, flexShrink: 1, marginLeft: 'auto' }} numberOfLines={3} align="right">
           {String(value)}
         </Text>
       ) : (
@@ -62,10 +65,13 @@ export interface DataGridProps {
 
 /** Fila de dato apilada en cuadrícula (M·06): etiqueta 12 muted + valor 15/600 (datos de equipo, detalle). */
 export function DataGrid({ items, columns = 2, style }: DataGridProps) {
+  const { s, scale } = useTheme();
+  // Al 150 % o más una sola columna para que los valores no se corten.
+  const cols = scale >= 1.5 ? 1 : columns;
   return (
-    <View style={[{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, paddingVertical: 14, rowGap: 12 }, style]}>
+    <View style={[{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: s(16), paddingVertical: s(14), rowGap: s(12) }, style]}>
       {items.map((it, i) => (
-        <View key={`${it.label}-${i}`} style={{ width: `${100 / columns}%`, paddingRight: 12 }}>
+        <View key={`${it.label}-${i}`} style={{ width: `${100 / cols}%`, paddingRight: s(12) }}>
           <Text variant="legend" weight="regular" color="muted">
             {it.label}
           </Text>

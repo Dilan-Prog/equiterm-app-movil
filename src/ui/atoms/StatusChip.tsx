@@ -91,7 +91,7 @@ export interface StatusChipProps {
 
 /** Chip de estado (A·04). Sólo lectura; el color nunca va solo, siempre con texto. */
 export function StatusChip({ status, label, tone, dot = true, icon, size = 'sm', style }: StatusChipProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   const guess = statusTone(status ?? label);
   const text = label || guess.label || status;
   if (!text) return null;
@@ -105,9 +105,11 @@ export function StatusChip({ status, label, tone, dot = true, icon, size = 'sm',
           flexDirection: 'row',
           alignItems: 'center',
           alignSelf: 'flex-start',
-          gap: md ? 5 : 6,
-          height: md ? 28 : 26,
-          paddingHorizontal: md ? 11 : 10,
+          gap: s(md ? 5 : 6),
+          minHeight: s(md ? 28 : 26),
+          paddingVertical: s(2),
+          paddingHorizontal: s(md ? 11 : 10),
+          maxWidth: '100%',
           borderRadius: 999,
           backgroundColor: c.bg,
         },
@@ -117,9 +119,9 @@ export function StatusChip({ status, label, tone, dot = true, icon, size = 'sm',
       {icon ? (
         <Icon name={icon} size={16} color={c.fg} />
       ) : dot ? (
-        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.fg }} />
+        <View style={{ width: s(6), height: s(6), borderRadius: s(3), backgroundColor: c.fg }} />
       ) : null}
-      <Text variant="legend" size={md ? 13 : 12} color={c.fg} numberOfLines={1}>
+      <Text variant="legend" size={md ? 13 : 12} color={c.fg} numberOfLines={1} style={{ flexShrink: 1 }}>
         {text}
       </Text>
     </View>

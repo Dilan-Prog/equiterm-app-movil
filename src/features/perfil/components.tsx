@@ -57,7 +57,7 @@ export function SettingRow({ icon, title, subtitle, value, onPress, chevron, div
           backgroundColor: pressed ? colors.soft : 'transparent',
         })}
       >
-        <Icon name={icon} size={s(22)} color={colors.muted} />
+        <Icon name={icon} size={22} color={colors.muted} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text variant="bodySm" style={typography.bodySm} numberOfLines={2}>
             {title}
@@ -69,13 +69,13 @@ export function SettingRow({ icon, title, subtitle, value, onPress, chevron, div
           ) : null}
         </View>
         {typeof value === 'string' || typeof value === 'number' ? (
-          <Text size={fs(15)} weight="medium" align="right" style={{ flexShrink: 1 }} numberOfLines={1}>
+          <Text size={15} weight="medium" align="right" style={{ flexShrink: 1 }} numberOfLines={1}>
             {String(value)}
           </Text>
         ) : (
           value
         )}
-        {chevron ? <Icon name="chevron_right" size={s(20)} color={colors.muted} /> : null}
+        {chevron ? <Icon name="chevron_right" size={20} color={colors.muted} /> : null}
       </Pressable>
       {children ? <View style={{ paddingHorizontal: s(16), paddingBottom: s(14) }}>{children}</View> : null}
     </View>

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
-import { formsApi, schemaActions, type ActionDef, type CatalogOption, type FormField, type FormSchema, type OperationDef } from '../../api/forms';
+import { formsApi, schemaActions, type ActionDef, type CatalogContext, type CatalogOption, type FormField, type FormSchema, type OperationDef } from '../../api/forms';
 import { useAuth } from '../../context/AuthContext';
 import { useOnline } from '../../hooks/useOnline';
 import { getCatalogLabels, getSchema, saveCatalogOptions, saveSchema, searchCatalogOptions } from '../../lib/db';
+import { catalogCacheKey, isDependent } from './schema';
 
 /* ------------------------------------------------------------------ */
 /* Esquema (cacheado en SQLite por schema_version)                      */
@@ -82,10 +83,10 @@ export function useFormSchema(module: string): SchemaState {
  */
 export async function prefetchCatalogs(module: string, fields: FormField[], pages = 4, prefix = ''): Promise<void> {
   const paths: string[] = [];
-  const filtered = (f: FormField) => !!(f.filter_by_record && Object.keys(f.filter_by_record).length) || !!(f.filter_by_field && Object.keys(f.filter_by_field).length);
+  // Los dependientes se guardan por combinación al usarlos (no se pueden adivinar).
   for (const f of fields) {
-    if (f.type === 'relation' && !filtered(f)) paths.push(`${prefix}${f.key}`);
-    if (f.type === 'lines') for (const s of f.fields ?? []) if (s.type === 'relation' && !filtered(s)) paths.push(`${prefix}${f.key}.${s.key}`);
+    if (f.type === 'relation' && !isDependent(f)) paths.push(`${prefix}${f.key}`);
+    if (f.type === 'lines') for (const s of f.fields ?? []) if (s.type === 'relation' && !isDependent(s)) paths.push(`${prefix}${f.key}.${s.key}`);
   }
   for (const p of paths) {
     const k = `${module}|${p}`;
@@ -107,12 +108,6 @@ export async function prefetchCatalogs(module: string, fields: FormField[], page
 /* Catálogo con buscador (en línea → caché local; sin red → caché)     */
 /* ------------------------------------------------------------------ */
 
-/** Clave de caché local de un catálogo (incluye el filtro para no mezclar opciones). */
-export function catalogCacheKey(field: string, filter?: Record<string, string> | null): string {
-  const f = Object.entries(filter ?? {}).sort(([a], [b]) => a.localeCompare(b));
-  return f.length ? `${field}?${f.map(([k, v]) => `${k}=${v}`).join('&')}` : field;
-}
-
 export interface CatalogState {
   options: CatalogOption[];
   loading: boolean;
@@ -121,9 +116,15 @@ export interface CatalogState {
   loadMore: () => void;
 }
 
-export function useCatalog(module: string, field: string, active: boolean, filter?: Record<string, string> | null): CatalogState {
-  const cacheField = catalogCacheKey(field, filter);
+/**
+ * `ctx`: `record_id` / `depends` del catálogo dependiente. La caché local es
+ * por combinación (`campo?record_id=…&depends[x]=…`) para no mezclar opciones.
+ */
+export function useCatalog(module: string, field: string, active: boolean, ctx?: CatalogContext | null): CatalogState {
+  const cacheField = catalogCacheKey(field, ctx);
   const filterKey = cacheField;
+  const ctxRef = useRef(ctx);
+  ctxRef.current = ctx;
   const online = useOnline();
   const [options, setOptions] = useState<CatalogOption[]>([]);
   const [loading, setLoading] = useState(false);
@@ -151,7 +152,7 @@ export function useCatalog(module: string, field: string, active: boolean, filte
         return;
       }
       try {
-        const res = await formsApi.catalog(module, field, { q: term || undefined, page: 1, filter });
+        const res = await formsApi.catalog(module, field, { q: term || undefined, page: 1, ...(ctxRef.current ?? {}) });
         await saveCatalogOptions(module, cacheField, res.data).catch(() => undefined);
         if (id !== req.current) return;
         page.current = { current: 1, last: Number(res.meta?.last_page ?? 1) || 1 };
@@ -179,7 +180,7 @@ export function useCatalog(module: string, field: string, active: boolean, filte
     setLoading(true);
     try {
       const next = page.current.current + 1;
-      const res = await formsApi.catalog(module, field, { q: q.trim() || undefined, page: next, filter });
+      const res = await formsApi.catalog(module, field, { q: q.trim() || undefined, page: next, ...(ctxRef.current ?? {}) });
       await saveCatalogOptions(module, cacheField, res.data).catch(() => undefined);
       if (id !== req.current) return;
       page.current = { current: next, last: Number(res.meta?.last_page ?? next) || next };
@@ -198,12 +199,17 @@ export function useCatalog(module: string, field: string, active: boolean, filte
   return { options, loading, offline, search: setQ, loadMore };
 }
 
-/** Etiquetas de valores ya elegidos: caché local y, si falta alguna y hay red, `ids[]`. */
-export function useCatalogLabels(module: string, field: string, values: string[], filter?: Record<string, string> | null): Record<string, CatalogOption> {
-  const cacheField = catalogCacheKey(field, filter);
+/**
+ * Etiquetas de valores ya elegidos: caché local y, si falta alguna y hay red,
+ * `ids[]` (con el mismo `record_id`/`depends`: `filter_by_record` exige el registro).
+ */
+export function useCatalogLabels(module: string, field: string, values: string[], ctx?: CatalogContext | null): Record<string, CatalogOption> {
+  const cacheField = catalogCacheKey(field, ctx);
   const online = useOnline();
   const [labels, setLabels] = useState<Record<string, CatalogOption>>({});
   const key = values.join('|');
+  const ctxRef = useRef(ctx);
+  ctxRef.current = ctx;
   useEffect(() => {
     let alive = true;
     const real = values.filter((v) => v && !v.startsWith('local:'));
@@ -221,8 +227,8 @@ export function useCatalogLabels(module: string, field: string, values: string[]
       const missing = real.filter((v) => !local[v]);
       if (!missing.length || online === false) return;
       try {
-        // Con ids[] el servidor no aplica filtros (muestra la etiqueta aunque ya no cumpla).
-        const res = await formsApi.catalog(module, field, { ids: missing });
+        // Con ids[] el servidor no aplica los filtros (muestra la etiqueta aunque ya no cumpla).
+        const res = await formsApi.catalog(module, field, { ids: missing, ...(ctxRef.current ?? {}) });
         await saveCatalogOptions(module, cacheField, res.data).catch(() => undefined);
         if (!alive) return;
         const next = { ...local };
@@ -256,36 +262,45 @@ export interface ModuleAbilities {
   canAction: (a: ActionDef) => boolean;
 }
 
+/**
+ * Permisos: manda `permissions` del esquema (ya calculado por el servidor con el
+ * permiso propio de cada operación, p. ej. `chemical-planning` crea con `edit` o
+ * `goals` usa `crm-reports`). Solo si no llega se usa el `permission` de la
+ * operación/acción contra los permisos del usuario.
+ */
 export function useModuleAbilities(module: string, schema: FormSchema | null | undefined): ModuleAbilities {
   const { user, can } = useAuth();
   return useMemo(() => {
     const isAdmin = !!user?.is_admin;
     const hidden = !schema || (!!schema.admin_only && !isAdmin);
     const perms = schema?.permissions ?? {};
-    const allowed = (perm: string) => {
-      const p = (perms as Record<string, unknown>)[perm];
-      return typeof p === 'boolean' ? p : can(module, perm);
+    const panelCan = (perm: string) => {
+      // `otro-modulo,accion`
+      if (perm.includes(',')) {
+        const [m, act] = perm.split(',');
+        return can(m.trim(), act.trim());
+      }
+      return can(module, perm);
+    };
+    const opAllowed = (key: 'create' | 'edit' | 'delete', op: OperationDef | null | undefined) => {
+      if (hidden || !op) return false;
+      const p = (perms as Record<string, unknown>)[key];
+      return typeof p === 'boolean' ? p : panelCan(op.permission || key);
     };
     const needsInternet = (op: OperationDef | null | undefined) => !!schema?.online_only || op?.offline === 'online';
     const actions = schemaActions(schema);
     return {
       hidden,
-      canCreate: !hidden && !!schema?.create && allowed('create'),
-      canEdit: !hidden && !!schema?.update && allowed('edit'),
-      canDelete: !hidden && !!schema?.delete && allowed('delete'),
+      canCreate: opAllowed('create', schema?.create),
+      canEdit: opAllowed('edit', schema?.update),
+      canDelete: opAllowed('delete', schema?.delete),
       needsInternet,
       actions,
       canAction: (a: ActionDef) => {
         if (hidden || (a.admin_only && !isAdmin)) return false;
         const byAction = a.key ? perms.actions?.[a.key] : undefined;
         if (typeof byAction === 'boolean') return byAction;
-        const perm = a.permission || 'edit';
-        // `otro-modulo,accion`
-        if (perm.includes(',')) {
-          const [m, act] = perm.split(',');
-          return can(m.trim(), act.trim());
-        }
-        return allowed(perm);
+        return panelCan(a.permission || 'edit');
       },
     };
   }, [schema, user, can, module]);

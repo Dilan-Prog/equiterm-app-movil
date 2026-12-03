@@ -21,7 +21,13 @@ import { useTheme, space, radius, fontFamily } from '../src/theme';
   MaterialIcons (kebab). Alias: `mode_heat`→flama, `shield_person`→admin, `signature`→draw,
   `ink_eraser`, `calendar_add_on`, `progress_activity`. MaterialIcons es relleno; `filled={false}` usa la
   variante outline cuando existe.
-- Área táctil mínima 48. Un solo botón `primary` por pantalla.
+- Área táctil 48 al 100 % (`touch()`: escala y nunca baja de 40). Un solo botón `primary` por pantalla.
+- **Tamaño de la app (50–180 %)**: toda la librería escala con `useTheme()` (`s()`, `fs()`, `touch()`,
+  `typography`, `space`, `radius`). `Text size`, `Icon size`, `Avatar size`, `Spinner size`, `Skeleton w/h` e
+  `IconButton iconSize` se dan **al 100 %** y se escalan solos: nunca les pases `s(n)`/`fs(n)` (quedaría al
+  cuadrado). Un `lineHeight` suelto en el `style` de `Text` también se escala. En tus estilos usa `s(n)` y
+  prefiere `minHeight` + `flexWrap` / `numberOfLines` sobre alturas fijas para que al 180 % nada se corte.
+- **Íconos decorativos**: `Icon` sin `accessibilityLabel` queda oculto a lectores de pantalla (no agrega «,»).
 - Toda la UI en español (es-MX).
 
 ## Tema (`src/theme`)
@@ -84,7 +90,7 @@ import { useTheme, space, radius, fontFamily } from '../src/theme';
 | --- | --- |
 | `TabBar` | `items: {key,label,icon,badge?}[]` (4), `activeKey`, `onSelect`, `onFabPress`, `fabLabel`. Usado por `app/(app)/(tabs)/_layout.tsx`. |
 | `Header` | `variant`: `large` (título 28 + `action` tonal `{label, icon, onPress}`) · `compact` (60 alto, `onBack`, `backIcon`: `arrow_back \| close`, `subtitle`, `right`, `alignLeft`), `safeTop` (default true), `children` (buscador/filtros/pasos bajo el título). |
-| `SideMenu` | `items: {key,label,icon,badge?,locked?}[]`, `activeKey`, `onSelect`, `user {name, role}`, `onUserPress`, `userActive`, `connection {online, server}`. Montado en `app/(app)/_layout.tsx` (tablet). |
+| `SideMenu` | `items: {key,label,icon,badge?,locked?}[]`, `activeKey`, `onSelect`, `user {name, role}`, `onUserPress`, `userActive`, `connection {online, server}`, `themeToggle` (sol/luna junto a la conexión, default true). Lista con scroll y pie fijo; si la pantalla es muy baja todo hace scroll. Montado en `app/(app)/_layout.tsx` (tablet). |
 | `ReportCard` | `report: ReportSummary`, `onPress(report)`, `selected`. |
 | `ServiceCard` | `service: ServiceItem`, `duration`, `description`, `onPress`, `onDirections`, `onCreateReport` (botones ocultos si no se pasan). |
 | `OutboxItem` | `title`, `subtitle`, `status`: `pending \| sending \| sent \| failed`, `progress`, `errorMessage`, `icon`, `onRetry`, `onPress`, `action` (`OutboxItemAction`: `{ label, icon?, onPress, loading?, loadingLabel?, disabled?, accessibilityLabel? }` → botón secundario chico bajo la fila, oculto mientras `sending`; la bandeja lo usa para «Ver PDF» en reportes sin enviar). |
@@ -93,17 +99,18 @@ import { useTheme, space, radius, fontFamily } from '../src/theme';
 | `SignaturePad` | `onAccept({ path, width, height })` (path SVG `d`), `onClear`, `accepted`, `onDrawingChange(bool)` (desactiva el scroll del padre), `height` (220 / 300 tablet), `strokeWidth` (2.6), `placeholder`. |
 | `EmptyState` | `icon`, `title`, `text`, `action {label, onPress, icon?, variant?}`, `fill`. |
 | `SectionLoader` | `text` ("Cargando…"), `height`. |
-| `Sheet` | Hoja inferior (teléfono) / diálogo centrado (tablet) sobre `Modal`, sirve dentro de formularios con scroll: `visible`, `title`, `subtitle`, `onClose`, `footer` (fila de botones), `maxHeight` (0.85), `fixedHeight` (fracción en teléfono; con buscador deja el campo arriba, sobre el teclado), `tabletMaxWidth` (480). |
+| `Sheet` | Hoja inferior (teléfono) / diálogo centrado (tablet), sirve dentro de formularios con scroll. Android: capa raíz (`Portal`, montado en `ToastProvider`) + `KeyboardAvoider` → queda sobre el teclado; iOS: `Modal` + `KeyboardAvoidingView`. El contenido no ve contextos creados dentro de la pantalla (sólo los del layout raíz). Props: `visible`, `title`, `subtitle`, `onClose`, `footer` (fila de botones), `maxHeight` (0.85), `fixedHeight` (fracción en teléfono; con buscador deja el campo arriba, sobre el teclado), `tabletMaxWidth` (480). |
 | `DatePickerSheet` | Calendario (lunes primero) con mes/año, «Hoy» y «Borrar»: `visible`, `value: Date | null`, `title`, `minDate`, `maxDate`, `onChange(Date)`, `onClear`, `onClose`. |
 | `TimePickerSheet` | Hora en dos pasos (00–23, minutos cada `minuteStep` = 5): `visible`, `value` (`HH:mm`), `title`, `onChange`, `onClear`, `onClose`. |
 | `OptionSheet` | Lista de opciones en hoja: `options: SheetOption[]` (`{value,label,subtitle?}`), `selected: string[]`, `multiple` (botón «Listo»), `onSelect(values)`, `searchable` (filtra local) + `onSearch` (búsqueda del padre), `loading`, `onEndReached`, `emptyText`, `notice` (aviso «sin conexión»), `allowClear` («Ninguno»), `icon`. |
+| `Portal`, `PortalProvider`, `usePortalAvailable` | Capa raíz sobre toda la ventana (la usa `Sheet` en Android). `PortalProvider` ya va dentro de `ToastProvider`. |
 | `SessionLoader` | Logo + spinner a pantalla completa: al abrir la app ("Iniciando…"), al iniciar sesión ("Entrando…") y al cerrarla ("Cerrando sesión…"). `text`, `overlay` (encima de todo, con fade). Lo pinta `app/_layout.tsx` según `useAuth().transition`. |
 
 ## Plantillas
 
 | Componente | Props principales |
 | --- | --- |
-| `Screen` | `header`, `footer`, `scroll` (true), `padding` (16 / 32 tablet), `maxWidth`, `background` (token, `bg`), `safeTop`, `safeBottom`, `refreshControl`, `keyboard`, `contentStyle`, `scrollProps`. |
+| `Screen` | `header`, `footer`, `scroll` (true), `padding` (16 / 32 tablet), `maxWidth`, `background` (token, `bg`), `safeTop`, `safeBottom`, `refreshControl`, `keyboard` (default = `scroll`; `KeyboardAvoider`: cuerpo y pie suben sobre el teclado en Android e iOS, el encabezado queda fijo), `contentStyle`, `scrollProps`. |
 | `ScreenFooter` | Pie fijo (asistente/formularios) con fila de botones, máx. 760. |
 
 Ejemplo — pantalla de lista:

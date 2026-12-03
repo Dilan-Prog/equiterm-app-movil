@@ -21,14 +21,41 @@ import type {
 const TIMEOUT_MS = 20000;
 
 let authToken: string | null = null;
+/** Vencimiento del token (ms) según `expires_at` del login; null = sin dato. */
+let authExpiresAt: number | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 
-export function setAuthToken(token: string | null) {
+/** Mensaje al regresar al login por token vencido o 401. */
+export const SESSION_EXPIRED_MSG = 'Tu sesión venció, vuelve a entrar';
+
+/** `expires_at` (ISO 8601) → ms; null si no viene o no es fecha. */
+export function parseExpiresAt(v: unknown): number | null {
+  if (typeof v !== 'string' && typeof v !== 'number') return null;
+  const t = typeof v === 'number' ? v : Date.parse(v);
+  return Number.isFinite(t) && t > 0 ? t : null;
+}
+
+export function setAuthToken(token: string | null, expiresAt?: number | null) {
   authToken = token;
+  authExpiresAt = token ? (expiresAt ?? null) : null;
+}
+
+/** El token guardado ya venció (según `expires_at`). */
+export function isTokenExpired(now = Date.now()): boolean {
+  return !!authToken && authExpiresAt !== null && authExpiresAt <= now;
+}
+
+export function getTokenExpiresAt(): number | null {
+  return authExpiresAt;
 }
 
 export function setUnauthorizedHandler(fn: (() => void) | null) {
   unauthorizedHandler = fn;
+}
+
+/** Avisa a AuthContext que la sesión ya no sirve (401 fuera de `apiRequest`, p. ej. la Bandeja). */
+export function notifyUnauthorized() {
+  unauthorizedHandler?.();
 }
 
 export class ApiError extends Error {
@@ -73,7 +100,7 @@ function buildQuery(q?: Query): string {
 function defaultMessage(status: number): string {
   switch (status) {
     case 401:
-      return 'Tu sesión expiró. Inicia sesión de nuevo.';
+      return SESSION_EXPIRED_MSG;
     case 403:
       return 'No tienes permiso para ver esta sección.';
     case 404:
@@ -96,6 +123,12 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
       'No hay servidor configurado. Define EXPO_PUBLIC_API_URL en .env o usa "Configurar servidor".',
       0,
     );
+  }
+
+  // Token vencido: no tiene caso llamar al servidor; regresar al login.
+  if (isTokenExpired() && !opts.skipAuthHandler) {
+    unauthorizedHandler?.();
+    throw new ApiError(SESSION_EXPIRED_MSG, 401);
   }
 
   const url = `${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}${buildQuery(opts.query)}`;
@@ -145,8 +178,10 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
       (data as { message: string }).message
         ? (data as { message: string }).message
         : defaultMessage(res.status);
-    if (res.status === 401 && !opts.skipAuthHandler && unauthorizedHandler) {
-      unauthorizedHandler();
+    if (res.status === 401 && !opts.skipAuthHandler) {
+      unauthorizedHandler?.();
+      // El servidor responde «Unauthenticated.»: mensaje claro para el usuario.
+      throw new ApiError(SESSION_EXPIRED_MSG, 401, data);
     }
     throw new ApiError(msg, res.status, data);
   }

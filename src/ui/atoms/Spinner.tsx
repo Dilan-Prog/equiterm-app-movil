@@ -3,7 +3,7 @@ import { Animated, Easing, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '../../theme';
 
 export interface SpinnerProps {
-  /** `lg` 44 (pantalla) · `sm` 20 (en línea) · o número en dp. Default `lg`. */
+  /** `lg` 44 (pantalla) · `sm` 20 (en línea) · o número en dp al 100 % (escala con «Tamaño de la app»). Default `lg`. */
   size?: 'lg' | 'sm' | number;
   /** Color del arco (default brand). */
   color?: string;
@@ -16,9 +16,10 @@ export interface SpinnerProps {
 
 /** Indicador de carga: anillo `line` + arco `brand`, 0.8 s por vuelta. */
 export function Spinner({ size = 'lg', color, trackColor, thickness, style }: SpinnerProps) {
-  const { colors } = useTheme();
-  const px = size === 'lg' ? 44 : size === 'sm' ? 20 : size;
-  const bw = thickness ?? (px >= 36 ? 4 : px >= 20 ? 3 : 2.5);
+  const { colors, s } = useTheme();
+  const base = size === 'lg' ? 44 : size === 'sm' ? 20 : size;
+  const px = s(base);
+  const bw = s(thickness ?? (base >= 36 ? 4 : base >= 20 ? 3 : 2.5));
   const spin = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {

@@ -16,7 +16,7 @@ export interface SkeletonProps {
 
 /** Esqueleto (A·12): imita la forma del contenido; pulso suave 1.2 s. */
 export function Skeleton({ w = '100%', h = 12, r = 6, tone = 'soft', style }: SkeletonProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   const o = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -30,18 +30,18 @@ export function Skeleton({ w = '100%', h = 12, r = 6, tone = 'soft', style }: Sk
   }, [o]);
   return (
     <Animated.View
-      style={[{ width: w, height: h, borderRadius: r, backgroundColor: tone === 'line' ? colors.line : colors.soft, opacity: o }, style]}
+      style={[{ width: typeof w === 'number' ? s(w) : w, height: s(h), borderRadius: s(r), backgroundColor: tone === 'line' ? colors.line : colors.soft, opacity: o }, style]}
     />
   );
 }
 
 /** Esqueleto de una tarjeta de reporte (lista cargando). */
 export function ReportCardSkeleton({ style }: { style?: StyleProp<ViewStyle> }) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   return (
     <View
       style={[
-        { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 16, gap: 10 },
+        { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: s(12), padding: s(16), gap: s(10) },
         style,
       ]}
     >

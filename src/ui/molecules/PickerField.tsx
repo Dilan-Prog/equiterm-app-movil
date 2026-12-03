@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
-import { radius, useTheme } from '../../theme';
+import { useTheme } from '../../theme';
 import { Icon, type IconName } from '../atoms/Icon';
 import { Text } from '../atoms/Text';
 
@@ -36,7 +36,7 @@ export function PickerField({
   multiline,
   style,
 }: PickerFieldProps) {
-  const { colors } = useTheme();
+  const { colors, s, touch, radius } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -47,23 +47,23 @@ export function PickerField({
       accessibilityHint={accessibilityHint}
       style={({ pressed }) => [
         {
-          minHeight: 52,
+          minHeight: touch(52),
           borderRadius: radius.field,
           borderWidth: invalid ? 1.5 : 1,
           borderColor: invalid ? colors.err : pressed ? colors.linePressed : colors.line,
           backgroundColor: disabled ? colors.fieldDisabled : pressed ? colors.soft : colors.field,
           flexDirection: 'row',
           alignItems: 'center',
-          paddingLeft: icon ? 12 : 14,
-          paddingRight: 12,
-          paddingVertical: multiline ? 10 : 0,
-          gap: 10,
+          paddingLeft: s(icon ? 12 : 14),
+          paddingRight: s(12),
+          paddingVertical: s(multiline ? 10 : 6),
+          gap: s(10),
         },
         style,
       ]}
     >
       {icon ? <Icon name={icon} size={22} color={colors.muted} /> : null}
-      <Text size={16} color={disabled ? 'textDisabled' : value ? 'ink' : 'muted'} style={{ flex: 1 }} numberOfLines={multiline ? 4 : 1}>
+      <Text size={16} color={disabled ? 'textDisabled' : value ? 'ink' : 'muted'} style={{ flex: 1 }} numberOfLines={multiline ? 4 : 2}>
         {value || placeholder}
       </Text>
       {trailingIcon ? <Icon name={trailingIcon} size={22} color={colors.muted} /> : null}

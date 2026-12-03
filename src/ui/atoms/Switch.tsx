@@ -10,9 +10,12 @@ export interface SwitchProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Interruptor (A·07): 44 × 26 dentro de un área táctil de 48. Cambia al instante. */
+/** Interruptor (A·07): 44 × 26 dentro de un área táctil de 48 (escala con «Tamaño de la app»). Cambia al instante. */
 export function Switch({ value, onValueChange, disabled, accessibilityLabel, style }: SwitchProps) {
-  const { colors } = useTheme();
+  const { colors, s, touch } = useTheme();
+  const w = s(44);
+  const h = s(26);
+  const knob = h - s(4);
   const x = useRef(new Animated.Value(value ? 1 : 0)).current;
   useEffect(() => {
     Animated.timing(x, { toValue: value ? 1 : 0, duration: 160, useNativeDriver: true }).start();
@@ -24,22 +27,23 @@ export function Switch({ value, onValueChange, disabled, accessibilityLabel, sty
       accessibilityState={{ checked: value, disabled: !!disabled }}
       disabled={disabled}
       onPress={() => onValueChange?.(!value)}
-      style={[{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : 1 }, style]}
+      style={[{ minWidth: touch(), minHeight: touch(), alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : 1 }, style]}
     >
       <Animated.View
-        style={{ width: 44, height: 26, borderRadius: 13, backgroundColor: value ? colors.brand : colors.line, justifyContent: 'center' }}
+        style={{ width: w, height: h, borderRadius: h / 2, backgroundColor: value ? colors.brand : colors.linePressed, justifyContent: 'center' }}
       >
         <Animated.View
           style={{
             position: 'absolute',
-            top: 2,
-            left: 2,
-            width: 22,
-            height: 22,
-            borderRadius: 11,
-            backgroundColor: '#ffffff',
+            top: s(2),
+            left: s(2),
+            width: knob,
+            height: knob,
+            borderRadius: knob / 2,
+            // Perilla blanca sobre riel naranja o gris en ambos temas.
+            backgroundColor: colors.onBrand,
             boxShadow: boxShadow.knob,
-            transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 18] }) }],
+            transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, w - knob - s(4)] }) }],
           }}
         />
       </Animated.View>

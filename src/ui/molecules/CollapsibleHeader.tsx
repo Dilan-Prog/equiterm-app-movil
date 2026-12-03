@@ -33,7 +33,7 @@ export function CollapsibleHeader({
   divider = true,
   style,
 }: CollapsibleHeaderProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   const [inner, setInner] = useState(defaultExpanded);
   const open = expanded ?? inner;
   const rot = useRef(new Animated.Value(open ? 1 : 0)).current;
@@ -51,20 +51,21 @@ export function CollapsibleHeader({
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => ({
-          minHeight: 60,
-          paddingHorizontal: 16,
+          minHeight: s(60),
+          paddingHorizontal: s(16),
+          paddingVertical: s(8),
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 12,
+          gap: s(12),
           backgroundColor: pressed ? colors.soft : 'transparent',
         })}
       >
         {icon ? <Icon name={icon} size={22} color="brandInk" /> : null}
-        <Text size={16} style={{ flex: 1, fontFamily: fontFamily.semibold }} numberOfLines={1}>
+        <Text size={16} style={{ flex: 1, fontFamily: fontFamily.semibold }} numberOfLines={2}>
           {title}
         </Text>
         {summary ? (
-          <Text variant="caption" color="muted">
+          <Text variant="caption" color="muted" numberOfLines={2} style={{ flexShrink: 1, maxWidth: '45%' }} align="right">
             {summary}
           </Text>
         ) : null}
@@ -72,7 +73,7 @@ export function CollapsibleHeader({
           <Icon name="expand_more" size={22} color="muted" />
         </Animated.View>
       </Pressable>
-      {open && children ? <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>{children}</View> : null}
+      {open && children ? <View style={{ paddingHorizontal: s(16), paddingBottom: s(16) }}>{children}</View> : null}
     </View>
   );
 }

@@ -25,7 +25,7 @@ function contactOf(c: ReportSummary['customer']): string {
  * empresa 16/600 · contacto 14 muted · metadatos con ícono 17 (técnico, fecha).
  */
 export const ReportCard = memo(function ReportCard({ report, onPress, selected, style }: ReportCardProps) {
-  const { colors, cardShadow } = useTheme();
+  const { colors, cardShadow, s } = useTheme();
   const company = (report.customer && typeof report.customer === 'object' && (report.customer.company || report.customer.name)) || customerName(report.customer);
   const contact = contactOf(report.customer);
   const tech = personName(report.technician);
@@ -39,9 +39,9 @@ export const ReportCard = memo(function ReportCard({ report, onPress, selected, 
       accessibilityState={{ selected: !!selected }}
       style={({ pressed }) => [
         {
-          padding: 16,
-          gap: 8,
-          borderRadius: 12,
+          padding: s(16),
+          gap: s(8),
+          borderRadius: s(12),
           borderWidth: 1,
           borderColor: selected ? colors.brand : colors.line,
           backgroundColor: pressed ? colors.soft : colors.card,
@@ -50,8 +50,8 @@ export const ReportCard = memo(function ReportCard({ report, onPress, selected, 
         style,
       ]}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text size={13} color="muted" style={{ flex: 1, fontFamily: fontFamily.semibold }} tabular numberOfLines={1}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: s(8) }}>
+        <Text size={13} color="muted" style={{ flexGrow: 1, flexShrink: 1, flexBasis: s(110), fontFamily: fontFamily.semibold }} tabular numberOfLines={1}>
           {report.folio || `Reporte #${report.id}`}
         </Text>
         {report.is_signed ? <Icon name="signature" size={20} color="ok" accessibilityLabel="Firmado" /> : null}
@@ -62,29 +62,29 @@ export const ReportCard = memo(function ReportCard({ report, onPress, selected, 
           {company || 'Sin cliente'}
         </Text>
         {contact ? (
-          <Text size={14} color="muted" style={{ marginTop: 2 }} numberOfLines={1}>
+          <Text size={14} color="muted" style={{ marginTop: s(2) }} numberOfLines={2}>
             {contact}
           </Text>
         ) : report.service_type ? (
-          <Text size={14} color="muted" style={{ marginTop: 2 }} numberOfLines={1}>
+          <Text size={14} color="muted" style={{ marginTop: s(2) }} numberOfLines={2}>
             {report.service_type}
           </Text>
         ) : null}
       </View>
       {tech || date ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: s(16), rowGap: s(4) }}>
           {tech ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(5), maxWidth: '100%' }}>
               <Icon name="engineering" size={17} color="muted" />
-              <Text size={13} color="ink2">
+              <Text size={13} color="ink2" style={{ flexShrink: 1 }}>
                 {tech}
               </Text>
             </View>
           ) : null}
           {date ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(5), maxWidth: '100%' }}>
               <Icon name="calendar_today" size={17} color="muted" />
-              <Text size={13} color="ink2">
+              <Text size={13} color="ink2" style={{ flexShrink: 1 }}>
                 {time ? `${date} · ${time}` : date}
               </Text>
             </View>

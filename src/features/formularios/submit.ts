@@ -73,6 +73,8 @@ export async function submitForm(i: SubmitFormInput): Promise<WriteOutcome> {
     op: i.mode,
     recordId: i.recordId,
     baseVersion: i.baseVersion ?? null,
+    // check_version: false → no se manda base_version.
+    noVersion: i.mode === 'update' && i.op?.check_version === false,
     data,
     files,
     title: i.mode === 'create' ? undefined : i.recordTitle,
@@ -93,6 +95,8 @@ export interface SubmitActionInput {
   action: { key: string; label: string; offline?: string; check_version?: boolean };
   fields: FormField[];
   values: FormValues;
+  /** Datos extra encima del formulario (p. ej. confirmed: true al reenviar la consola SQL). */
+  extraData?: Record<string, unknown>;
   onlineOnly?: boolean;
   recordId: string;
   baseVersion?: string | null;
@@ -100,7 +104,9 @@ export interface SubmitActionInput {
 }
 
 export async function submitAction(i: SubmitActionInput): Promise<WriteOutcome> {
-  const { data, files } = toPayload(i.fields, i.values, 'create');
+  const payload = toPayload(i.fields, i.values, 'create');
+  const data = { ...payload.data, ...(i.extraData ?? {}) };
+  const files = payload.files;
   const input: ModuleWriteInput = {
     module: i.module,
     moduleLabel: i.moduleLabel,
@@ -138,6 +144,7 @@ export async function submitDelete(i: {
     op: 'delete',
     recordId: i.recordId,
     baseVersion: i.baseVersion ?? null,
+    noVersion: i.op?.check_version === false,
     data: {},
     title: i.recordTitle,
     offline: i.onlineOnly ? 'online' : (i.op?.offline ?? 'online'),
@@ -149,3 +156,14 @@ export async function submitDelete(i: {
   return submitModuleWrite(input);
 }
 
+/** warnings de una respuesta de escritura (avisos no bloqueantes). */
+export function responseWarnings(response: unknown): string[] {
+  const w = response && typeof response === 'object' ? (response as { warnings?: unknown }).warnings : undefined;
+  return Array.isArray(w) ? w.filter((x) => typeof x === 'string' && x.trim() !== '').map(String) : [];
+}
+
+/** result de una respuesta de escritura (p. ej. la consola SQL), o undefined. */
+export function responseResult(response: unknown): unknown {
+  const r = response && typeof response === 'object' ? (response as { result?: unknown }).result : undefined;
+  return r === null ? undefined : r;
+}

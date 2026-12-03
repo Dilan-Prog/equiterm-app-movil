@@ -4,13 +4,14 @@
  */
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Linking, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import type { CatalogOption, FormField } from '../../api/forms';
 import { useOnline } from '../../hooks/useOnline';
-import { listLocalRecords } from '../../lib/db';
-import { LOCAL_PREFIX } from '../../lib/moduleWrites';
+import { getLocalRecord, listLocalRecords } from '../../lib/db';
+import { LOCAL_PREFIX, resolveLocalId } from '../../lib/moduleWrites';
 import { preparePhoto } from '../../lib/photos';
 import { fontFamily, useTheme } from '../../theme';
 import {
@@ -30,7 +31,7 @@ import {
   type SheetOption,
 } from '../../ui';
 import { useCatalog, useCatalogLabels } from './hooks';
-import { catalogFilter, isLocalFile, missingFilterField, newLine, remoteUrl, type FormErrors, type FormValues, type LocalFileValue } from './schema';
+import { catalogRequest, isLocalFile, newLine, remoteUrl, withRowChange, type FormErrors, type FormValues, type LocalFileValue } from './schema';
 
 /* ------------------------------------------------------------------ */
 /* Contexto común                                                      */
@@ -40,10 +41,15 @@ export interface FieldEnv {
   module: string;
   /** Prefijo de la ruta del catálogo (`accion.` en diálogos de acción, `items.` en renglones). */
   catalogPrefix: string;
-  /** Valores del formulario completo (para `filter_by_field`). */
+  /** Valores del formulario/diálogo; dentro de un renglón, los del renglón encima (`depends_on`). */
   form: FormValues;
-  /** Valores actuales del registro (para `filter_by_record`). */
+  /** Valores actuales del registro (`values`): `depends_on` que no son campos, `{has_value}`. */
   record: FormValues | null;
+  /** Id del registro abierto (`record_id` de los catálogos con `filter_by_record`). */
+  recordId?: string | null;
+  /** Etiquetas de los campos (para «Elige primero X»). */
+  labels?: Record<string, string>;
+  mode?: 'create' | 'update';
   disabled?: boolean;
   /** Bloquear el scroll del padre mientras se firma. */
   onScrollLock?: (locked: boolean) => void;
@@ -60,8 +66,24 @@ export interface FieldProps {
   readOnly?: boolean;
 }
 
-function labelOf(f: FormField) {
-  return f.required ? `${f.label} *` : f.label;
+function labelOf(f: FormField, env?: FieldEnv) {
+  // secret / write_only no son obligatorios al editar (vacío = conservar).
+  const keeps = env?.mode === 'update' && (f.type === 'secret' || !!f.write_only);
+  return f.required && !keeps ? `${f.label} *` : f.label;
+}
+
+/** `secret` con valor guardado (`has_value` en el esquema o `{has_value}` en `values`). */
+function hasStoredValue(f: FormField, env: FieldEnv): boolean {
+  if (f.has_value) return true;
+  const v = env.record?.[f.key];
+  return !!v && typeof v === 'object' && (v as { has_value?: unknown }).has_value === true;
+}
+
+/** Placeholder de los campos «vacío = conservar» al editar. */
+function keepPlaceholder(f: FormField, env: FieldEnv): string | undefined {
+  if (env.mode !== 'update') return undefined;
+  if (f.write_only || (f.type === 'secret' && hasStoredValue(f, env))) return 'Sin cambios';
+  return undefined;
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -148,17 +170,24 @@ export function FieldControl(props: FieldProps) {
 function TextLikeField({ field, value, onChange, error, env, readOnly }: FieldProps) {
   const t = field.type;
   const secret = t === 'secret';
+  const stored = secret && hasStoredValue(field, env);
   const hint =
     field.help ||
-    (secret ? (field.has_value ? 'Hay un valor guardado. Déjalo vacío para conservarlo.' : 'Se guarda cifrado; nunca se vuelve a mostrar.') : undefined);
+    (secret
+      ? stored
+        ? 'Hay un valor guardado. Déjalo vacío para conservarlo.'
+        : 'Se guarda cifrado; nunca se vuelve a mostrar.'
+      : field.write_only && env.mode === 'update'
+        ? 'No se muestra el valor actual. Déjalo vacío para conservarlo.'
+        : undefined);
   return (
     <LabeledField
-      label={labelOf(field)}
+      label={labelOf(field, env)}
       hint={hint ?? undefined}
       error={error}
       value={typeof value === 'string' ? value : value == null ? '' : String(value)}
       onChangeText={onChange}
-      placeholder={field.placeholder ?? (secret && field.has_value ? '••••••••' : undefined)}
+      placeholder={keepPlaceholder(field, env) ?? field.placeholder ?? undefined}
       multiline={t === 'longtext'}
       keyboardType={t === 'email' ? 'email-address' : t === 'phone' ? 'phone-pad' : t === 'url' ? 'url' : 'default'}
       autoCapitalize={t === 'email' || t === 'url' || secret ? 'none' : 'sentences'}
@@ -177,15 +206,15 @@ function NumberField({ field, value, onChange, error, env, readOnly }: FieldProp
   const unit = field.unit ?? (t === 'money' ? 'MXN' : t === 'percent' ? '%' : undefined);
   return (
     <LabeledField
-      label={labelOf(field)}
-      hint={field.help ?? undefined}
+      label={labelOf(field, env)}
+      hint={field.help ?? (field.write_only && env.mode === 'update' ? 'No se muestra el valor actual. Déjalo vacío para conservarlo.' : undefined)}
       error={error}
       value={typeof value === 'string' ? value : value == null ? '' : String(value)}
       onChangeText={(txt) => onChange(t === 'integer' ? txt.replace(/[^\d-]/g, '') : txt.replace(/[^\d.,-]/g, ''))}
       keyboardType={t === 'integer' ? 'number-pad' : 'decimal-pad'}
       leftIcon={t === 'money' ? 'attach_money' : undefined}
       unit={unit}
-      placeholder={field.placeholder ?? '0'}
+      placeholder={keepPlaceholder(field, env) ?? field.placeholder ?? '0'}
       disabled={env.disabled || readOnly}
     />
   );
@@ -418,76 +447,129 @@ function RelationField({ field, value, onChange, error, env, readOnly }: FieldPr
   const [open, setOpen] = useState(false);
   const multiple = !!field.multiple;
   const path = `${env.catalogPrefix}${field.key}`;
-  const filter = catalogFilter(field, env.form, env.record);
-  const waitingFor = missingFilterField(field, env.form);
-  const cat = useCatalog(env.module, path, open, filter);
+  // Catálogo dependiente (§ 1.1): record_id + depends[campo]; sin el valor del que depende no se pide.
+  const req = catalogRequest(field, env.form, env.record, env.recordId, env.labels);
+  const blocked = req.blocked;
+  const cat = useCatalog(env.module, path, open && !blocked, req.ctx);
   const selected = multiple ? (Array.isArray(value) ? value.map(String) : []) : value === null || value === undefined || value === '' ? [] : [String(value)];
-  const labels = useCatalogLabels(env.module, path, selected, filter);
-  const target = (field as FormField & { target_module?: string }).target_module;
+  const labels = useCatalogLabels(env.module, path, selected, req.ctx);
+  const target = field.target_module || null;
   const [pendingOpts, setPendingOpts] = useState<CatalogOption[]>([]);
-  // Registros creados sin internet en el módulo destino (si el esquema lo indica).
+  const [localLabels, setLocalLabels] = useState<Record<string, string>>({});
+  const [q, setQ] = useState('');
+
+  // Registros del módulo destino creados sin internet (`local:<client_id>`, § 1.2).
   useEffect(() => {
-    if (!target || !open) return;
+    if (!target || !open || blocked) return;
     let alive = true;
-    void listLocalRecords(target, { limit: 50 }).then((r) => {
-      if (!alive) return;
-      setPendingOpts(
-        r.items
-          .filter((x) => x.isLocal && x.clientId)
-          .map((x) => ({ value: `${LOCAL_PREFIX}${x.clientId}`, label: x.row.subtitle || x.row.title, subtitle: 'Pendiente de envío' })),
-      );
-    });
+    void listLocalRecords(target, { limit: 50, search: q || undefined })
+      .then((r) => {
+        if (!alive) return;
+        setPendingOpts(
+          r.items
+            .filter((x) => x.isLocal && x.clientId)
+            .map((x) => ({
+              value: `${LOCAL_PREFIX}${x.clientId}`,
+              label: x.row.subtitle || x.row.title || 'Registro nuevo',
+              subtitle: 'Creado sin internet · pendiente de envío',
+            })),
+        );
+      })
+      .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [target, open]);
+  }, [target, open, blocked, q]);
+
+  // Etiqueta de los `local:` ya elegidos (o su id real si ya se sincronizó).
+  const localKey = selected.filter((v) => v.startsWith(LOCAL_PREFIX)).join('|');
+  useEffect(() => {
+    if (!localKey || !target) return;
+    let alive = true;
+    (async () => {
+      const out: Record<string, string> = {};
+      for (const v of localKey.split('|')) {
+        const rec = await getLocalRecord(target, v).catch(() => null);
+        if (rec) out[v] = rec.row.subtitle || rec.row.title || 'Registro nuevo';
+        else {
+          const real = await resolveLocalId(v).catch(() => null);
+          if (real) {
+            const r2 = await getLocalRecord(target, real).catch(() => null);
+            if (r2) out[v] = r2.row.title;
+          }
+        }
+      }
+      if (alive) setLocalLabels(out);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [localKey, target]);
 
   const options: SheetOption[] = useMemo(
     () => [...pendingOpts, ...cat.options].map((o) => ({ value: String(o.value), label: String(o.label ?? o.value), subtitle: o.subtitle })),
     [pendingOpts, cat.options],
   );
   const known = useMemo(() => {
-    const m: Record<string, string> = {};
+    const m: Record<string, string> = { ...localLabels };
     for (const o of options) m[o.value] = o.label;
     for (const [k, o] of Object.entries(labels)) m[k] = String(o.label);
     return m;
-  }, [options, labels]);
-  const text = selected.map((v) => known[v] ?? (v.startsWith(LOCAL_PREFIX) ? 'Registro pendiente de envío' : `#${v}`)).join(', ');
-  const disabled = env.disabled || readOnly || !!waitingFor;
+  }, [options, labels, localLabels]);
+  const text = selected
+    .map((v) => (v.startsWith(LOCAL_PREFIX) ? `${known[v] ?? 'Registro nuevo'} (pendiente de envío)` : (known[v] ?? `#${v}`)))
+    .join(', ');
+  const disabled = env.disabled || readOnly;
 
+  // Abrir el registro relacionado (módulo destino).
+  const openTarget = async () => {
+    if (!target || selected.length !== 1) return;
+    const v = selected[0];
+    const id = v.startsWith(LOCAL_PREFIX) ? ((await resolveLocalId(v).catch(() => null)) ?? v) : v;
+    router.push({ pathname: '/modulos/[key]/[id]', params: { key: target, id, title: known[v] ?? '' } });
+  };
+
+  const offlineNow = cat.offline || online === false;
   return (
-    <LabeledField
-      label={labelOf(field)}
-      hint={waitingFor ? 'Primero completa el campo del que depende.' : (field.help ?? undefined)}
-      error={error}
-    >
-      <PickerField
-        value={text}
-        placeholder={multiple ? 'Elegir…' : 'Buscar y elegir…'}
-        icon="search"
-        onPress={() => setOpen(true)}
-        invalid={!!error}
-        disabled={disabled}
-        multiline={multiple}
-        accessibilityLabel={field.label}
-        accessibilityHint="Abre un buscador del catálogo"
-      />
+    <LabeledField label={labelOf(field, env)} hint={blocked ?? field.help ?? undefined} error={error}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <PickerField
+          value={text}
+          placeholder={blocked ? 'Elige primero el campo del que depende' : multiple ? 'Elegir…' : 'Buscar y elegir…'}
+          icon="search"
+          onPress={() => setOpen(true)}
+          invalid={!!error}
+          disabled={disabled}
+          multiline={multiple}
+          accessibilityLabel={field.label}
+          accessibilityHint={blocked ?? 'Abre un buscador del catálogo'}
+          style={{ flex: 1 }}
+        />
+        {target && !multiple && selected.length === 1 ? (
+          <IconButton icon="open_in_new" accessibilityLabel={`Abrir ${field.label}`} onPress={() => void openTarget()} />
+        ) : null}
+      </View>
       <OptionSheet
         visible={open}
         title={field.label}
-        options={options}
+        options={blocked ? [] : options}
         selected={selected}
         multiple={multiple}
-        searchable
-        onSearch={cat.search}
-        loading={cat.loading}
+        searchable={!blocked}
+        onSearch={(t) => {
+          setQ(t.trim());
+          cat.search(t);
+        }}
+        loading={!blocked && cat.loading}
         onEndReached={cat.loadMore}
         allowClear={!multiple && !field.required}
-        notice={cat.offline || online === false ? 'Sin conexión: se muestran las opciones guardadas en el teléfono.' : undefined}
+        notice={!blocked && offlineNow ? 'Sin conexión: se muestran las opciones guardadas en el teléfono.' : undefined}
         emptyText={
-          cat.offline || online === false
-            ? 'No hay opciones guardadas. Conéctate a internet para cargar el catálogo.'
-            : 'No hay resultados con esa búsqueda.'
+          blocked
+            ? blocked
+            : offlineNow
+              ? 'No hay opciones guardadas para esta combinación. Conéctate a internet para cargar el catálogo.'
+              : 'No hay resultados con esa búsqueda.'
         }
         onSelect={(vals) => onChange(multiple ? vals : (vals[0] ?? null))}
         onClose={() => setOpen(false)}
@@ -495,6 +577,7 @@ function RelationField({ field, value, onChange, error, env, readOnly }: FieldPr
     </LabeledField>
   );
 }
+
 
 /* ------------------------------------------------------------------ */
 /* Renglones                                                           */
@@ -505,8 +588,20 @@ function LinesField({ field, value, onChange, error, errors, env, readOnly }: Fi
   const rows = Array.isArray(value) ? (value as FormValues[]) : [];
   const sub = (field.fields ?? []).filter((s) => !s.hidden);
   const disabled = env.disabled || readOnly;
-  const setRow = (i: number, key: string, v: unknown) => onChange(rows.map((r, j) => (j === i ? { ...r, [key]: v } : r)));
+  // Cambiar un subcampo limpia los hermanos que dependen de él (p. ej. tipo → documento).
+  const setRow = (i: number, key: string, v: unknown) => onChange(rows.map((r, j) => (j === i ? withRowChange(field, r ?? {}, key, v) : r)));
   const canAdd = !disabled && !(typeof field.max === 'number' && rows.length >= field.max);
+  const subKeys = new Set(sub.map((s) => s.key));
+  const rowLabels = { ...(env.labels ?? {}) };
+  for (const s of field.fields ?? []) rowLabels[s.key] = s.label;
+  /** Errores del renglón que no tienen un control visible (`items.0`, subcampo oculto…). */
+  const rowErrors = (i: number): string[] => {
+    const prefix = `${field.key}.${i}`;
+    return Object.entries(errors ?? {})
+      .filter(([k]) => k === prefix || (k.startsWith(`${prefix}.`) && !subKeys.has(k.slice(prefix.length + 1).split('.')[0])))
+      .map(([, m]) => m);
+  };
+  const rowHasError = (i: number) => Object.keys(errors ?? {}).some((k) => k === `${field.key}.${i}` || k.startsWith(`${field.key}.${i}.`));
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -523,7 +618,10 @@ function LinesField({ field, value, onChange, error, errors, env, readOnly }: Fi
         </Text>
       ) : null}
       {rows.map((row, i) => (
-        <View key={i} style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, gap: 12, backgroundColor: colors.soft }}>
+        <View
+          key={i}
+          style={{ borderWidth: rowHasError(i) ? 1.5 : 1, borderColor: rowHasError(i) ? colors.err : colors.line, borderRadius: 12, padding: 12, gap: 12, backgroundColor: colors.soft }}
+        >
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text size={14} style={{ flex: 1, fontFamily: fontFamily.semibold }}>
               Renglón {i + 1}
@@ -544,8 +642,13 @@ function LinesField({ field, value, onChange, error, errors, env, readOnly }: Fi
               value={row[s.key]}
               onChange={(v) => setRow(i, s.key, v)}
               error={errors?.[`${field.key}.${i}.${s.key}`]}
-              env={{ ...env, catalogPrefix: `${env.catalogPrefix}${field.key}.`, form: { ...env.form, ...row } }}
+              env={{ ...env, catalogPrefix: `${env.catalogPrefix}${field.key}.`, form: { ...env.form, ...row }, labels: rowLabels }}
             />
+          ))}
+          {rowErrors(i).map((m, k) => (
+            <Text key={k} variant="caption" color="err" accessibilityRole="alert">
+              {m}
+            </Text>
           ))}
         </View>
       ))}
@@ -581,6 +684,9 @@ function PhotosField({ field, value, onChange, error, env, readOnly }: FieldProp
   const max = multiple ? (typeof field.max === 'number' ? field.max : 20) : 1;
   const remaining = Math.max(0, max - list.length);
   const disabled = env.disabled || readOnly;
+  // § 3.1: las fotos ya guardadas son de solo lectura (solo se agregan nuevas).
+  const savedCount = list.filter((p) => !isLocalFile(p)).length;
+  const canPick = multiple ? remaining > 0 : list.length === 0 || !isLocalFile(list[0]);
 
   const add = async (assets: ImagePicker.ImagePickerAsset[]) => {
     const out: LocalFileValue[] = [];
@@ -626,16 +732,39 @@ function PhotosField({ field, value, onChange, error, env, readOnly }: FieldProp
   };
 
   return (
-    <LabeledField label={labelOf(field)} hint={field.help ?? (multiple ? `Hasta ${max} fotos.` : undefined)} error={error}>
+    <LabeledField
+      label={labelOf(field)}
+      hint={
+        field.help ??
+        (savedCount
+          ? multiple
+            ? 'Las fotos guardadas no se pueden quitar aquí; las nuevas se agregan al final.'
+            : 'Una foto nueva se agrega a la guardada.'
+          : multiple
+            ? `Hasta ${max} fotos.`
+            : undefined)
+      }
+      error={error}
+    >
       <View style={{ gap: 10 }}>
         {list.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {list.map((p, i) => {
-              const uri = isLocalFile(p) ? p.uri : remoteUrl(p);
+              const local = isLocalFile(p);
+              const uri = local ? p.uri : remoteUrl(p);
               return (
                 <View key={i} style={{ width: 96, height: 96, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.soft }}>
-                  {uri ? <Image source={{ uri }} style={{ width: '100%', height: '100%' }} accessibilityLabel={`Foto ${i + 1}`} /> : null}
-                  {!disabled ? (
+                  {uri ? (
+                    <Image source={{ uri }} style={{ width: '100%', height: '100%' }} accessibilityLabel={local ? `Foto nueva ${i + 1}` : `Foto guardada ${i + 1}`} />
+                  ) : null}
+                  {!local ? (
+                    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingVertical: 2, backgroundColor: 'rgba(0,0,0,0.55)' }}>
+                      <Text size={11} align="center" style={{ color: '#ffffff' }}>
+                        Guardada
+                      </Text>
+                    </View>
+                  ) : null}
+                  {!disabled && local ? (
                     <View style={{ position: 'absolute', top: 0, right: 0 }}>
                       <IconButton icon="close" variant="soft" iconSize={18} accessibilityLabel={`Quitar foto ${i + 1}`} onPress={() => remove(i)} />
                     </View>
@@ -645,7 +774,7 @@ function PhotosField({ field, value, onChange, error, env, readOnly }: FieldProp
             })}
           </View>
         ) : null}
-        {!disabled && (multiple ? remaining > 0 : list.length === 0) ? (
+        {!disabled && canPick ? (
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button title="Cámara" icon="photo_camera" variant="secondary" size="sm" loading={busy} onPress={() => void pick('camera')} style={{ flex: 1 }} />
             <Button title="Galería" icon="photo_library" variant="secondary" size="sm" disabled={busy} onPress={() => void pick('gallery')} style={{ flex: 1 }} />
@@ -673,6 +802,7 @@ function FileField({ field, value, onChange, error, env, readOnly }: FieldProps)
   };
   return (
     <LabeledField label={labelOf(field)} hint={field.help ?? undefined} error={error}>
+      <View style={{ gap: 8 }}>
       {name ? (
         <View
           style={{
@@ -690,11 +820,18 @@ function FileField({ field, value, onChange, error, env, readOnly }: FieldProps)
           <Text size={15} style={{ flex: 1 }} numberOfLines={1}>
             {name}
           </Text>
-          {!disabled ? <IconButton icon="close" accessibilityLabel={`Quitar ${name}`} onPress={() => onChange(null)} /> : null}
+          {!disabled && isLocalFile(value) ? <IconButton icon="close" accessibilityLabel={`Quitar ${name}`} onPress={() => onChange(null)} /> : null}
+          {!isLocalFile(value) ? (
+            <Text variant="caption" color="muted" style={{ paddingRight: 12 }}>
+              Guardado
+            </Text>
+          ) : null}
         </View>
-      ) : (
-        <Button title="Elegir archivo" icon="attach_file" variant="secondary" size="sm" disabled={disabled} onPress={() => void pick()} />
-      )}
+      ) : null}
+      {!name || (!isLocalFile(value) && !disabled) ? (
+        <Button title={name ? 'Agregar otro archivo' : 'Elegir archivo'} icon="attach_file" variant="secondary" size="sm" disabled={disabled} onPress={() => void pick()} />
+      ) : null}
+      </View>
     </LabeledField>
   );
 }

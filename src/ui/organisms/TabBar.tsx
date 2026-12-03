@@ -27,7 +27,7 @@ export interface TabBarProps {
 
 /** Barra de pestañas (O·01, sólo teléfono): 4 pestañas (ícono 26 + etiqueta 11) + botón central 60. */
 export function TabBar({ items, activeKey, onSelect, onFabPress, fabLabel = 'Nuevo reporte', style }: TabBarProps) {
-  const { colors } = useTheme();
+  const { colors, s, touch } = useTheme();
   const insets = useSafeAreaInsets();
   const half = Math.ceil(items.length / 2);
   const renderTab = (it: TabBarItem) => {
@@ -40,14 +40,14 @@ export function TabBar({ items, activeKey, onSelect, onFabPress, fabLabel = 'Nue
         accessibilityState={{ selected: active }}
         accessibilityLabel={it.badge ? `${it.label}, ${it.badge} pendientes` : it.label}
         onPress={() => onSelect(it.key)}
-        style={{ flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 3 }}
+        style={{ flex: 1, minHeight: touch(52), alignItems: 'center', justifyContent: 'center', gap: s(3), paddingHorizontal: 2 }}
       >
         <Icon name={it.icon} size={26} color={color} filled={active} />
-        <Text size={11} style={{ fontFamily: active ? fontFamily.bold : fontFamily.medium, color, lineHeight: 14 }} numberOfLines={1}>
+        <Text size={11} style={{ fontFamily: active ? fontFamily.bold : fontFamily.medium, color, lineHeight: 14 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
           {it.label}
         </Text>
         {it.badge ? (
-          <View style={{ position: 'absolute', top: 2, left: '50%', marginLeft: 6 }}>
+          <View style={{ position: 'absolute', top: s(2), left: '50%', marginLeft: s(6) }}>
             <Badge count={it.badge} size="sm" />
           </View>
         ) : null}
@@ -60,9 +60,9 @@ export function TabBar({ items, activeKey, onSelect, onFabPress, fabLabel = 'Nue
       style={[
         {
           flexDirection: 'row',
-          paddingTop: 6,
-          paddingHorizontal: 4,
-          paddingBottom: Math.max(insets.bottom, 10),
+          paddingTop: s(6),
+          paddingHorizontal: s(4),
+          paddingBottom: Math.max(insets.bottom, s(10)),
           backgroundColor: colors.card,
           borderTopWidth: 1,
           borderTopColor: colors.line,
@@ -72,7 +72,7 @@ export function TabBar({ items, activeKey, onSelect, onFabPress, fabLabel = 'Nue
     >
       {items.slice(0, half).map(renderTab)}
       <View style={{ flex: 1, alignItems: 'center' }}>
-        <IconButton variant="fab" icon="add" accessibilityLabel={fabLabel} onPress={onFabPress} style={{ marginTop: -26 }} />
+        <IconButton variant="fab" icon="add" accessibilityLabel={fabLabel} onPress={onFabPress} style={{ marginTop: -s(26) }} />
       </View>
       {items.slice(half).map(renderTab)}
     </View>

@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
-import { KeyboardAvoider } from '../src/components/KeyboardAvoider';
 import { useAuth } from '../src/context/AuthContext';
 import { useResponsive } from '../src/hooks/useResponsive';
 import { API_PREFIX, ENV_API_URL, getServerUrl, hasServerOverride, normalizeUrl, setServerUrl } from '../src/lib/config';
@@ -101,13 +100,12 @@ export default function ServerScreen() {
   };
 
   return (
-    // El teclado sube el formulario con animación ease-in-out (anotación 1).
-    <KeyboardAvoider style={{ backgroundColor: colors.card }}>
+    // `Screen` evita el teclado: sube el formulario con animación ease-in-out (anotación 1).
+    <View style={{ flex: 1, backgroundColor: colors.card }}>
       <Screen
         background="card"
         maxWidth={620}
         safeBottom
-        keyboard={false}
         header={<Header variant="compact" title="Configurar servidor" subtitle="Dirección de la API de Equiterm en tu red" backIcon="close" onBack={requestClose} />}
       >
         <View style={{ gap: 16, paddingTop: r.isTablet ? 8 : 0 }}>
@@ -184,6 +182,6 @@ export default function ServerScreen() {
           close();
         }}
       />
-    </KeyboardAvoider>
+    </View>
   );
 }

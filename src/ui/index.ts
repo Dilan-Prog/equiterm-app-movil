@@ -52,6 +52,7 @@ export { EmptyState, type EmptyStateProps } from './organisms/EmptyState';
 export { SectionLoader, type SectionLoaderProps } from './organisms/SectionLoader';
 export { SessionLoader, type SessionLoaderProps } from './organisms/SessionLoader';
 export { Sheet, type SheetProps } from './organisms/Sheet';
+export { Portal, PortalProvider, usePortalAvailable } from './organisms/Portal';
 export {
   DatePickerSheet,
   TimePickerSheet,

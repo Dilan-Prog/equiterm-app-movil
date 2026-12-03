@@ -34,7 +34,7 @@ export function InactivityDialog({
   onTimeout,
   message = 'Por seguridad, tu sesión se cerrará por inactividad. Tus borradores y la bandeja de salida se conservan en este teléfono.',
 }: InactivityDialogProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   const [left, setLeft] = useState(seconds);
   const timeoutRef = useRef(onTimeout ?? onLogout);
   timeoutRef.current = onTimeout ?? onLogout;
@@ -56,27 +56,27 @@ export function InactivityDialog({
 
   return (
     <DialogFrame visible={visible} onRequestClose={onStay} maxWidth={400}>
-      <View style={{ gap: 18, alignItems: 'center', alignSelf: 'stretch', paddingTop: 4 }}>
-        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.warnBg, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ gap: s(18), alignItems: 'center', alignSelf: 'stretch', paddingTop: s(4) }}>
+        <View style={{ width: s(64), height: s(64), borderRadius: s(32), backgroundColor: colors.warnBg, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="timer" size={34} color="warn" />
         </View>
-        <View style={{ gap: 8 }}>
-          <Text size={21} style={{ fontFamily: fontFamily.bold, letterSpacing: -0.2 }} align="center" accessibilityRole="header">
+        <View style={{ gap: s(8) }}>
+          <Text size={21} style={{ fontFamily: fontFamily.bold, letterSpacing: -0.2 * s(1) }} align="center" accessibilityRole="header">
             ¿Sigues ahí?
           </Text>
           <Text size={15} color="muted" align="center" style={{ lineHeight: 22 }}>
             {message}
           </Text>
         </View>
-        <View style={{ alignSelf: 'stretch', gap: 8 }}>
-          <Text size={40} style={{ fontFamily: fontFamily.bold, letterSpacing: -0.8, lineHeight: 44 }} align="center" tabular accessibilityLiveRegion="polite">
+        <View style={{ alignSelf: 'stretch', gap: s(8) }}>
+          <Text size={40} style={{ fontFamily: fontFamily.bold, letterSpacing: -0.8 * s(1), lineHeight: 44 }} align="center" tabular accessibilityLiveRegion="polite">
             {mmss(left)}
           </Text>
           <ProgressBar value={(left / seconds) * 100} tone="warn" trackColor={colors.soft} />
         </View>
-        <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
-          <Button title="Cerrar sesión" variant="secondary" onPress={onLogout} style={{ flex: 1 }} />
-          <Button title="Seguir aquí" onPress={onStay} style={{ flex: 1 }} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: s(10), alignSelf: 'stretch' }}>
+          <Button title="Cerrar sesión" variant="secondary" onPress={onLogout} style={{ flexGrow: 1, flexBasis: s(120) }} />
+          <Button title="Seguir aquí" onPress={onStay} style={{ flexGrow: 1, flexBasis: s(120) }} />
         </View>
       </View>
     </DialogFrame>

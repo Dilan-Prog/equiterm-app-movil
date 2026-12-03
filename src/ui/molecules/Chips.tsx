@@ -15,7 +15,7 @@ export interface FilterChipProps {
 
 /** Chip de filtro (M·03): píldora de 40 alto. Seleccionado = fondo ink (negro en claro, claro en oscuro). */
 export function FilterChip({ label, count, selected, onPress, style }: FilterChipProps) {
-  const { colors } = useTheme();
+  const { colors, s, touch } = useTheme();
   const fg = selected ? colors.bg : colors.ink2;
   return (
     <Pressable
@@ -25,20 +25,21 @@ export function FilterChip({ label, count, selected, onPress, style }: FilterChi
       onPress={onPress}
       style={({ pressed }) => [
         {
-          height: 40,
-          paddingHorizontal: 14,
+          minHeight: touch(40),
+          paddingHorizontal: s(14),
+          paddingVertical: s(4),
           borderRadius: 999,
           borderWidth: 1,
           borderColor: selected ? colors.ink : colors.line,
           backgroundColor: selected ? colors.ink : pressed ? colors.soft : colors.card,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 6,
+          gap: s(6),
         },
         style,
       ]}
     >
-      <Text size={14} style={{ fontFamily: fontFamily.semibold, color: fg }} numberOfLines={1}>
+      <Text size={14} style={{ fontFamily: fontFamily.semibold, color: fg, flexShrink: 1 }} numberOfLines={1}>
         {label}
       </Text>
       {count !== undefined ? (
@@ -61,7 +62,7 @@ export interface OptionChipProps {
 
 /** Chip de opción / ChoiceChip (M·03): 48 alto, radio 10. Seleccionado = brandSoft + borde brand + texto brandInk. */
 export function OptionChip({ label, selected, onPress, icon, disabled, style }: OptionChipProps) {
-  const { colors } = useTheme();
+  const { colors, s, touch } = useTheme();
   const fg = selected ? colors.brandInk : colors.ink2;
   return (
     <Pressable
@@ -72,22 +73,23 @@ export function OptionChip({ label, selected, onPress, icon, disabled, style }: 
       onPress={onPress}
       style={({ pressed }) => [
         {
-          height: 48,
-          paddingHorizontal: 16,
-          borderRadius: 10,
+          minHeight: touch(48),
+          paddingHorizontal: s(16),
+          paddingVertical: s(4),
+          borderRadius: s(10),
           borderWidth: 1,
           borderColor: selected ? colors.brand : colors.line,
           backgroundColor: selected ? colors.brandSoft : pressed ? colors.soft : colors.card,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 8,
+          gap: s(8),
           opacity: disabled ? 0.45 : 1,
         },
         style,
       ]}
     >
       {icon ? <Icon name={icon} size={20} color={fg} /> : null}
-      <Text size={15} style={{ fontFamily: fontFamily.semibold, color: fg }} numberOfLines={1}>
+      <Text size={15} style={{ fontFamily: fontFamily.semibold, color: fg, flexShrink: 1 }} numberOfLines={2}>
         {label}
       </Text>
     </Pressable>

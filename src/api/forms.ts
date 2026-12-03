@@ -67,6 +67,13 @@ export interface FormField {
   visible_when?: VisibleWhen | null;
   default?: unknown;
   readonly_on_update?: boolean;
+  /** Solo se captura al editar: al crear no se muestra ni se manda. */
+  readonly_on_create?: boolean;
+  /**
+   * Solo escritura (p. ej. `cost` de productos): nunca llega en `values`; en
+   * edición vacío = conservar (placeholder «Sin cambios»).
+   */
+  write_only?: boolean;
   /** `secret`: el servidor indica si ya hay valor guardado. */
   has_value?: boolean;
   /** Unidad opcional para números ("kg", "L"). */
@@ -75,10 +82,18 @@ export interface FormField {
   hidden?: boolean;
   /** Acciones: valor inicial = valor actual del registro en ese campo. */
   default_from_record?: string | null;
-  /** Catálogo acotado con el registro: `{columna: campo_del_registro}`. */
-  filter_by_record?: Record<string, string> | null;
-  /** Catálogo acotado con otro campo del formulario: `{columna: campo_del_formulario}`. */
-  filter_by_field?: Record<string, string> | null;
+  /**
+   * `relation`: campos de los que depende el catálogo (`depends[campo]=valor`).
+   * Se resuelven: hermano del renglón → campo del formulario/diálogo → atributo del registro.
+   */
+  depends_on?: string[] | null;
+  /** `relation`: el catálogo se acota con el registro abierto (`record_id` obligatorio). */
+  filter_by_record?: boolean | null;
+  /** `relation`: módulo de «Más módulos» al que apunta (registros `local:` y abrir el relacionado). */
+  target_module?: string | null;
+  /** Archivos: tipos aceptados / tamaño máximo (orientativos). */
+  accept?: string | string[] | null;
+  max_kb?: number | null;
 }
 
 export type OfflineMode = 'full' | 'validate' | 'online';
@@ -87,6 +102,11 @@ export interface OperationDef {
   offline?: OfflineMode;
   confirm?: string | null;
   label?: string | null;
+  /** `false`: el servidor no compara versión; la app no manda `base_version`. */
+  check_version?: boolean;
+  /** Permiso del panel (`view|create|edit|delete|log` u `otro-modulo,accion`). */
+  permission?: string | null;
+  visible_when?: VisibleWhen | null;
 }
 
 export interface ActionDef extends OperationDef {
@@ -99,8 +119,7 @@ export interface ActionDef extends OperationDef {
   fields?: FormField[] | null;
   danger?: boolean;
   admin_only?: boolean;
-  /** `false`: la acción no compara versión (la app no manda `base_version`). */
-  check_version?: boolean;
+  help?: string | null;
 }
 
 export interface FormSchema {
@@ -108,7 +127,7 @@ export interface FormSchema {
   label: string;
   schema_version: string;
   online_only?: boolean;
-  /** No viene en el contrato del esquema (sí en la configuración); se respeta si llega. */
+  /** Solo administradores (credenciales, configuración, consola SQL). */
   admin_only?: boolean;
   fields: FormField[];
   create?: OperationDef | null;
@@ -147,6 +166,17 @@ export interface CatalogOption {
   value: string | number;
   label: string;
   subtitle?: string | null;
+  /** `payments.allocations.document_id`: saldo y moneda del documento. */
+  balance?: number | string | null;
+  currency?: string | null;
+}
+
+/** Contexto de un catálogo dependiente (§ 1.1). */
+export interface CatalogContext {
+  /** Id del registro abierto (`filter_by_record`). */
+  recordId?: string | null;
+  /** `depends[campo]=valor`. */
+  depends?: Record<string, string> | null;
 }
 
 export interface CatalogPage {
@@ -183,6 +213,8 @@ export interface WriteResponse {
     deleted?: boolean;
   };
   warnings?: string[];
+  /** Resultado del adaptador (p. ej. filas de `devops.execute_sql`). */
+  result?: unknown;
 }
 
 /** 409 con conflicto de versión. */
@@ -205,6 +237,26 @@ export function schemaActions(schema: FormSchema | null | undefined): (ActionDef
   return Object.entries(a).map(([key, def]) => ({ ...(def ?? { label: key }), key }));
 }
 
+/**
+ * Opciones con `balance`/`currency` (documentos abiertos de
+ * `payments.allocations.document_id`): el saldo va al subtítulo para que
+ * también quede en la caché local.
+ */
+function withBalance(o: CatalogOption): CatalogOption {
+  if (!o || o.balance === undefined || o.balance === null || o.balance === '') return o;
+  const n = Number(o.balance);
+  if (!Number.isFinite(n)) return o;
+  let amount: string;
+  try {
+    amount = n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  } catch {
+    amount = n.toFixed(2);
+  }
+  const saldo = `Saldo $${amount}${o.currency ? ` ${o.currency}` : ''}`;
+  const sub = o.subtitle ? String(o.subtitle) : '';
+  return { ...o, subtitle: sub.includes(saldo) ? sub : [sub, saldo].filter(Boolean).join(' · ') };
+}
+
 /* ------------------------------------------------------------------ */
 /* Endpoints                                                           */
 /* ------------------------------------------------------------------ */
@@ -223,22 +275,23 @@ export const formsApi = {
   },
 
   /**
-   * `field`: `campo`, `lineas.subcampo` o `accion.campo`. `filter` (pistas
-   * `filter_by_record` / `filter_by_field`) se manda como `filter[col]=valor`.
+   * `field`: `campo`, `lineas.subcampo` o `accion.campo`. Catálogos dependientes
+   * (§ 1.1): `record_id=<id>` y `depends[<campo>]=<valor>`.
    */
   async catalog(
     module: string,
     field: string,
-    params: { q?: string; page?: number; ids?: (string | number)[]; filter?: Record<string, string> | null } = {},
+    params: { q?: string; page?: number; ids?: (string | number)[] } & CatalogContext = {},
   ): Promise<CatalogPage> {
     const parts: string[] = [];
-    for (const [k, v] of Object.entries(params.filter ?? {})) parts.push(`filter[${enc(k)}]=${enc(v)}`);
+    if (params.recordId) parts.push(`record_id=${enc(params.recordId)}`);
+    for (const [k, v] of Object.entries(params.depends ?? {})) parts.push(`depends[${enc(k)}]=${enc(v)}`);
     if (params.q) parts.push(`q=${enc(params.q)}`);
     if (params.page) parts.push(`page=${params.page}`);
     for (const id of params.ids ?? []) parts.push(`ids[]=${enc(String(id))}`);
     const qs = parts.length ? `?${parts.join('&')}` : '';
     const res = await apiRequest<CatalogPage>(`/modulos/${enc(module)}/catalogo/${enc(field)}${qs}`);
-    return { data: Array.isArray(res?.data) ? res.data : [], meta: res?.meta ?? null };
+    return { data: Array.isArray(res?.data) ? res.data.map(withBalance) : [], meta: res?.meta ?? null };
   },
 
   async values(module: string, id: string | number): Promise<RecordValues> {

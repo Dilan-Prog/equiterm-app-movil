@@ -8,7 +8,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { fontFamily, focusRing, radius, useTheme } from '../../theme';
+import { fontFamily, focusRing, useTheme } from '../../theme';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
@@ -59,10 +59,10 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
   },
   ref,
 ) {
-  const { colors } = useTheme();
+  const { colors, s, fs, touch, radius } = useTheme();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
-  const h = size === 'sm' ? 48 : 52;
+  const h = touch(size === 'sm' ? 48 : 52);
   const borderColor = invalid ? colors.err : focused ? colors.brand : colors.line;
   const thick = invalid || focused ? 1.5 : 1;
   const rIcon: IconName | undefined = password ? (hidden ? 'visibility' : 'visibility_off') : rightIcon;
@@ -72,23 +72,22 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
     <View
       style={[
         {
-          minHeight: multiline ? 96 : h,
-          height: multiline ? undefined : h,
+          minHeight: multiline ? s(96) : h,
           borderRadius: radius.field,
           borderWidth: thick,
           borderColor,
           backgroundColor: disabled ? colors.fieldDisabled : colors.field,
           flexDirection: 'row',
           alignItems: multiline ? 'flex-start' : 'center',
-          paddingLeft: leftIcon ? 12 : 14 - (thick - 1),
-          paddingRight: rIcon ? 2 : unit ? 12 : 14 - (thick - 1),
-          gap: 10,
+          paddingLeft: leftIcon ? s(12) : s(14) - (thick - 1),
+          paddingRight: rIcon ? s(2) : unit ? s(12) : s(14) - (thick - 1),
+          gap: s(10),
         },
         focused && !invalid ? { boxShadow: focusRing(colors.brandSoft) } : null,
         style,
       ]}
     >
-      {leftIcon ? <Icon name={leftIcon} size={22} color={colors.muted} style={multiline ? { marginTop: 14 } : null} /> : null}
+      {leftIcon ? <Icon name={leftIcon} size={22} color={colors.muted} style={multiline ? { marginTop: s(14) } : null} /> : null}
       <TextInput
         ref={ref}
         {...rest}
@@ -111,9 +110,10 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
             flex: 1,
             alignSelf: 'stretch',
             fontFamily: fontFamily.regular,
-            fontSize: 16,
+            fontSize: fs(16),
+            minHeight: multiline ? undefined : h - 2,
             color: disabled ? colors.textDisabled : colors.ink,
-            paddingVertical: multiline ? 13 : 0,
+            paddingVertical: multiline ? s(13) : 0,
             textAlignVertical: multiline ? 'top' : 'center',
           },
           password && hidden && rest.value ? { letterSpacing: 2 } : null,
@@ -131,12 +131,12 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
             onPress={rPress}
             accessibilityRole="button"
             accessibilityLabel={password ? (hidden ? 'Mostrar contraseña' : 'Ocultar contraseña') : rightIconLabel}
-            style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: touch(), height: touch(), alignItems: 'center', justifyContent: 'center' }}
           >
             <Icon name={rIcon} size={22} color={colors.muted} />
           </Pressable>
         ) : (
-          <View style={{ width: 48, alignItems: 'center' }}>
+          <View style={{ width: touch(), alignItems: 'center' }}>
             <Icon name={rIcon} size={22} color={colors.muted} />
           </View>
         )

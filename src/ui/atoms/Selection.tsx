@@ -16,7 +16,7 @@ interface BaseProps {
 }
 
 function SelectionBase({ kind, selected, onPress, label, description, disabled, style }: BaseProps & { kind: 'radio' | 'checkbox' }) {
-  const { colors } = useTheme();
+  const { colors, touch, s } = useTheme();
   const icon =
     kind === 'radio'
       ? selected
@@ -32,7 +32,7 @@ function SelectionBase({ kind, selected, onPress, label, description, disabled, 
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      style={[{ minHeight: 48, minWidth: 48, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: disabled ? 0.45 : 1 }, style]}
+      style={[{ minHeight: touch(), minWidth: touch(), flexDirection: 'row', alignItems: 'center', gap: s(12), opacity: disabled ? 0.45 : 1 }, style]}
     >
       <Icon name={icon} size={24} color={selected ? colors.brand : colors.muted} />
       {label ? (

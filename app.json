@@ -7,6 +7,7 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
+    "backgroundColor": "#141516",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "mx.equiterm.app",
@@ -14,10 +15,12 @@
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         }
-      }
+      },
+      "backgroundColor": "#141516"
     },
     "android": {
       "package": "mx.equiterm.app",
+      "userInterfaceStyle": "automatic",
       "adaptiveIcon": {
         "backgroundColor": "#141516",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -50,6 +53,7 @@
         }
       ],
       "expo-sharing",
+      "expo-system-ui",
       [
         "expo-splash-screen",
         {

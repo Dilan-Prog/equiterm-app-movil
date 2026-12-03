@@ -18,21 +18,21 @@ export interface SearchBarProps extends Omit<TextInputProps, 'style'> {
 
 /** Buscador (M·02): alto 48, radio 12, ícono `search` 22 + botón ✕ de 40 para borrar. */
 export function SearchBar({ value, onChangeText, placeholder = 'Buscar folio, cliente o técnico', onClear, loading, style, ...rest }: SearchBarProps) {
-  const { colors } = useTheme();
+  const { colors, s, fs, touch } = useTheme();
   return (
     <View
       style={[
         {
-          height: 48,
-          borderRadius: 12,
+          minHeight: touch(48),
+          borderRadius: s(12),
           borderWidth: 1,
           borderColor: colors.line,
           backgroundColor: colors.card,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 10,
-          paddingLeft: 14,
-          paddingRight: value ? 4 : 6,
+          gap: s(10),
+          paddingLeft: s(14),
+          paddingRight: s(value ? 4 : 6),
         },
         style,
       ]}
@@ -49,7 +49,7 @@ export function SearchBar({ value, onChangeText, placeholder = 'Buscar folio, cl
         autoCapitalize="none"
         accessibilityLabel={placeholder}
         {...rest}
-        style={{ flex: 1, alignSelf: 'stretch', fontFamily: fontFamily.regular, fontSize: 16, color: colors.ink, paddingVertical: 0 }}
+        style={{ flex: 1, alignSelf: 'stretch', fontFamily: fontFamily.regular, fontSize: fs(16), minHeight: touch(48) - 2, color: colors.ink, paddingVertical: 0 }}
       />
       {loading ? <Spinner size="sm" /> : null}
       {value ? (
@@ -58,9 +58,9 @@ export function SearchBar({ value, onChangeText, placeholder = 'Buscar folio, cl
           accessibilityRole="button"
           accessibilityLabel="Limpiar búsqueda"
           style={({ pressed }) => ({
-            width: 40,
-            height: 40,
-            borderRadius: 20,
+            width: touch(40),
+            height: touch(40),
+            borderRadius: touch(40) / 2,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: pressed ? colors.soft : 'transparent',

@@ -23,7 +23,7 @@ export function ThemeToggleButton() {
   return (
     <IconButton
       icon={isDark ? 'light_mode' : 'dark_mode'}
-      iconSize={s(24)}
+      iconSize={24}
       accessibilityLabel={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
       onPress={toggleScheme}
     />
@@ -70,7 +70,7 @@ function StepButton({ icon, label, onPress, disabled }: { icon: IconName; label:
         opacity: disabled ? 0.4 : 1,
       })}
     >
-      <Icon name={icon} size={s(22)} color="ink" />
+      <Icon name={icon} size={22} color="ink" />
     </Pressable>
   );
 }
@@ -95,7 +95,7 @@ function PresetChip({ value, selected, onPress }: { value: number; selected: boo
         justifyContent: 'center',
       })}
     >
-      <Text size={fs(14)} style={{ fontFamily: fontFamily.semibold, color: selected ? colors.brandInk : colors.ink2 }} tabular>
+      <Text size={14} style={{ fontFamily: fontFamily.semibold, color: selected ? colors.brandInk : colors.ink2 }} tabular>
         {formatScale(value)}
       </Text>
     </Pressable>
@@ -119,7 +119,7 @@ function ScalePreview() {
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: s(52) }}>
         <View style={{ width: s(40), height: s(40), borderRadius: s(10), backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="description" size={s(22)} color="brandInk" />
+          <Icon name="description" size={22} color="brandInk" />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={typography.bodyStrong}>Cliente de ejemplo</Text>
@@ -127,7 +127,7 @@ function ScalePreview() {
             Folio R-0001
           </Text>
         </View>
-        <Icon name="chevron_right" size={s(20)} color="muted" />
+        <Icon name="chevron_right" size={20} color="muted" />
       </View>
       <View
         style={{
@@ -140,7 +140,7 @@ function ScalePreview() {
           gap: space[2],
         }}
       >
-        <Icon name="check" size={s(20)} color="onBrand" />
+        <Icon name="check" size={20} color="onBrand" />
         <Text color="onBrand" style={typography.bodyStrong}>
           Botón de ejemplo
         </Text>
@@ -170,10 +170,10 @@ export function UiScaleControl() {
             if (e.nativeEvent.actionName === 'decrement') setScale(scale - UI_SCALE_STEP);
           }}
         >
-          <Text size={fs(28)} style={{ fontFamily: fontFamily.bold, lineHeight: Math.round(fs(28) * 1.2) }} tabular>
+          <Text size={28} style={{ fontFamily: fontFamily.bold, lineHeight: 34 }} tabular>
             {formatScale(scale)}
           </Text>
-          <Text size={fs(13)} color="muted">
+          <Text size={13} color="muted">
             {`De ${formatScale(UI_SCALE_MIN)} a ${formatScale(UI_SCALE_MAX)}`}
           </Text>
         </View>
@@ -204,8 +204,8 @@ export function UiScaleControl() {
           opacity: isDefault ? 0.45 : pressed ? 0.7 : 1,
         })}
       >
-        <Icon name="restart_alt" size={s(20)} color="brandInk" />
-        <Text size={fs(15)} color="brandInk" style={{ fontFamily: fontFamily.semibold }}>
+        <Icon name="restart_alt" size={20} color="brandInk" />
+        <Text size={15} color="brandInk" style={{ fontFamily: fontFamily.semibold }}>
           Restablecer 100 %
         </Text>
       </Pressable>

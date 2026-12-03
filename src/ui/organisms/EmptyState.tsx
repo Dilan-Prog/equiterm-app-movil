@@ -19,17 +19,17 @@ export interface EmptyStateProps {
 
 /** Estado vacío (O·10). */
 export function EmptyState({ icon = 'inbox', title, text, action, fill = true, style }: EmptyStateProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   return (
-    <View style={[{ alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 28, paddingHorizontal: 20 }, fill ? { flex: 1 } : null, style]}>
-      <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={[{ alignItems: 'center', justifyContent: 'center', gap: s(12), paddingVertical: s(28), paddingHorizontal: s(20) }, fill ? { flex: 1 } : null, style]}>
+      <View style={{ width: s(64), height: s(64), borderRadius: s(32), backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={icon} size={32} color="muted" />
       </View>
       <Text size={18} style={{ fontFamily: fontFamily.bold }} align="center" accessibilityRole="header">
         {title}
       </Text>
       {text ? (
-        <Text size={14} color="muted" align="center" style={{ maxWidth: 280, lineHeight: 21 }}>
+        <Text size={14} color="muted" align="center" style={{ maxWidth: s(280), lineHeight: 21 }}>
           {text}
         </Text>
       ) : null}
@@ -41,7 +41,7 @@ export function EmptyState({ icon = 'inbox', title, text, action, fill = true, s
           size="sm"
           block={false}
           onPress={action.onPress}
-          style={{ alignSelf: 'center', paddingHorizontal: 18 }}
+          style={{ alignSelf: 'center', paddingHorizontal: s(18), maxWidth: '100%' }}
         />
       ) : null}
     </View>

@@ -38,7 +38,7 @@ qué pasa, dónde, y una posible solución. Estado: **Pendiente**, **En curso** 
 
 ## 2. Tamaño de la app (zoom) ajustable por el usuario
 
-- **Estado:** Hecho, pendiente de probar en tablet — Perfil → Apariencia → «Tamaño de la app» (50–180 %, pasos de 5 %, rápidos 75/100/110/125/150, vista previa y «Restablecer 100 %», guardado en `equiterm.uiScale`); el factor sale de `useTheme()` (`scale`, `s()`, `fs()`, `typography`, `space`, `size`, `radius`) y de `useResponsive()`, pero los componentes de `src/ui` aún usan medidas fijas y falta migrarlos para que toda la app escale.
+- **Estado:** Hecho, pendiente de probar en tablet — Perfil → Apariencia → «Tamaño de la app» (50–180 %, pasos de 5 %, rápidos 75/100/110/125/150, vista previa y «Restablecer 100 %», guardado en `equiterm.uiScale`). Toda la librería `src/ui` escala con el factor de `useTheme()`: `Text` (variantes, `size` y `lineHeight` sueltos), `Icon`, `Avatar`, `Spinner`, `Skeleton`, botones, campos, chips, filas, encabezados, barra de pestañas, menú lateral, hojas, selectores y diálogos; áreas táctiles con `touch()` (nunca menos de 40 dp). Como `Text`/`Icon` escalan su `size` por dentro, los `size={n}` sueltos de las pantallas ya escalan (Perfil se ajustó para no escalar dos veces). Alturas fijas → `minHeight`, y `flexWrap`/`numberOfLines` (botones y títulos a 2 renglones, `DataGrid` a 1 columna y horas a 4 columnas desde 150 %, mes del calendario en su renglón desde 135 %, diálogos con scroll). Pendiente: estilos propios de algunas pantallas fuera de `src/ui` (medidas en `StyleSheet`) siguen fijos.
 - **Dónde:** toda la app; el ajuste iría en **Perfil → Apariencia**, junto al tema
   (`app/(app)/(tabs)/perfil.tsx`, fila «Apariencia»).
 - **Qué se necesita:** que cada persona elija qué tan grande ve la app en su
@@ -67,7 +67,7 @@ qué pasa, dónde, y una posible solución. Estado: **Pendiente**, **En curso** 
 
 ## 3. Tema claro con un solo botón
 
-- **Estado:** Hecho, pendiente de probar en tablet — botón sol/luna de un toque en Inicio y en el encabezado de Perfil, selector Sistema/Claro/Oscuro en Perfil → Apariencia, fundido de 220 ms, barra de estado animada y `muted` del tema claro ajustado a AA; falta instalar `expo-system-ui` (sin red al hacerlo) y el botón en el menú lateral de tablet.
+- **Estado:** Hecho, pendiente de probar en tablet — botón sol/luna de un toque en Inicio, en el encabezado de Perfil y en el menú lateral de tablet (junto al estado de conexión), selector Sistema/Claro/Oscuro en Perfil → Apariencia, fundido de 220 ms, barra de estado animada y `muted` del tema claro ajustado a AA. `expo-system-ui` instalado y configurado (plugin, `userInterfaceStyle: "automatic"` en raíz y `android`, `backgroundColor`); en tiempo de ejecución `useSystemUiSync()` (montado en `ToastProvider`) cambia el fondo de la ventana con `SystemUI.setBackgroundColorAsync` y en Android fija el modo noche nativo con `Appearance.setColorScheme` (`'auto'` con «Sistema»). Colores fijos revisados en `src/ui` (avatar, insignia, botón de peligro, interruptor → tokens del tema); el menú lateral oscuro sigue siendo intencional. Requiere APK nuevo (módulo nativo).
 - **Dónde:** toda la app. Hoy se ve en tema oscuro.
 - **Qué se necesita:** poder pasar toda la app a un tema **claro** (por ejemplo, con
   mucha luz o en exteriores) y regresar al oscuro con **un solo toque**, sin
@@ -120,7 +120,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 6. La hora se corta en la vista «Semana» de Agenda
 
-- **Estado:** Corregido, pendiente de probar en tablet. La tarjeta de servicio de la Agenda (`src/features/agenda/AgendaServiceCard.tsx`) muestra la hora en dos renglones fijos («11:00» / «a. m.») en una columna de 64 que no corta números.
+- **Estado:** Corregido, pendiente de probar en tablet. La tarjeta de servicio de la Agenda (`src/features/agenda/AgendaServiceCard.tsx`) muestra la hora en dos renglones fijos («11:00» / «a. m.») en una columna de 64 que no corta números. El mismo arreglo se aplicó a `ServiceCard` de `src/ui` (columna de 64 escalada, hora y «a. m.» en renglones separados, etiqueta accesible con la hora completa).
 - **Qué pasa:** en Agenda → Semana, la hora se parte en tres renglones
   («11:0 / 0 a. / m.»). En la vista «Lista» se ve bien.
 - **Solución propuesta:** dar más ancho a la columna de la hora o mostrarla en
@@ -144,7 +144,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 8. Detalles menores
 
-- **Estado:** Corregido, pendiente de probar en tablet. Inicio tiene fondo fijo bajo la barra de estado; el PDF compartido se llama con el folio (`RPT-2026-0131.pdf`); «Atrás» en Inicio pide un segundo toque para salir, y en Programar servicio y Configurar servidor pide confirmar si hay cambios. Falta la de lectores de pantalla en «Más módulos» (archivos de otro agente).
+- **Estado:** Corregido, pendiente de probar en tablet. Inicio tiene fondo fijo bajo la barra de estado; el PDF compartido se llama con el folio (`RPT-2026-0131.pdf`); «Atrás» en Inicio pide un segundo toque para salir, y en Programar servicio y Configurar servidor pide confirmar si hay cambios. Lectores de pantalla: `Icon` sin `accessibilityLabel` ahora es decorativo (`accessible={false}`, `importantForAccessibility="no-hide-descendants"`, `accessibilityElementsHidden`), así que los glifos ya no aparecen como comas en filas y botones de «Más módulos» ni del resto de la app; `ListRow` sin nodo a la derecha se anuncia con «título, subtítulo».
 - Al hacer scroll en Inicio, el contenido pasa por debajo de la barra de estado
   (hora, señal, batería) y se encima el texto; poner fondo a la zona de la barra
   de estado.
@@ -188,7 +188,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 11. Menú lateral cortado en horizontal
 
-- **Estado:** Corregido, pendiente de probar en tablet. El layout de tablet fija el alto del menú lateral al alto medido de la pantalla, así la lista hace scroll y la conexión y el usuario quedan fijos abajo.
+- **Estado:** Corregido, pendiente de probar en tablet. El layout de tablet fija el alto del menú lateral al alto medido de la pantalla; dentro de `SideMenu` el logotipo y la lista hacen scroll (`flex: 1`, `minHeight: 0`) y el pie (conexión + sol/luna + usuario) queda fijo abajo sin encimarse; si la pantalla es tan baja que el pie no deja sitio para la lista (horizontal con tamaño grande) todo el menú hace scroll. El ancho escala con el tamaño de la app sin pasar del 36 % de la ventana y las etiquetas usan hasta 2 renglones.
 - **Qué pasa:** con la tablet en horizontal, «Más módulos» y «Usuarios y roles»
   quedan tapados por la fila «Conectado · equitermindustries.com.mx» y el
   usuario; el menú no hace scroll.
@@ -197,7 +197,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 12. El selector de cliente se esconde detrás del teclado
 
-- **Estado:** Corregido, pendiente de probar en tablet. Las hojas inferiores (`src/features/agenda/form/Sheet.tsx`) ya no usan `Modal` (en Android edge-to-edge no recibe eventos del teclado): son una capa sobre la pantalla con `KeyboardAvoider`, suben con ease-in-out y se encogen al espacio libre; «Atrás» las cierra.
+- **Estado:** Corregido, pendiente de probar en tablet. Las hojas inferiores (`src/features/agenda/form/Sheet.tsx`) ya no usan `Modal` (en Android edge-to-edge el `Modal` es otra ventana: el teclado no la reacomoda y no recibe sus eventos): son una capa sobre la pantalla con `KeyboardAvoider`, suben con ease-in-out y se encogen al espacio libre; «Atrás» las cierra. Lo mismo para la `Sheet` de `src/ui` (selectores de fecha/hora/opciones con buscador de los formularios, acciones de registros): en Android se dibuja en una capa raíz (`Portal`, montado en `ToastProvider`) para cubrir la pantalla aunque se declare dentro de un `ScrollView`; en iOS sigue en `Modal` + `KeyboardAvoidingView`. `Screen` también evita el teclado con `KeyboardAvoider` (cuerpo y pie suben, el campo enfocado se desplaza a la vista); Configurar servidor ya no necesita su envoltorio propio.
 - **Qué pasa:** en «Programar servicio» → Cliente, al escribir en «Buscar
   cliente» la hoja con los resultados baja y queda **detrás del teclado**; hay
   que cerrar el teclado para ver y elegir el cliente.

@@ -36,7 +36,8 @@ export interface DatePickerSheetProps {
 
 /** Calendario mensual (lunes primero) con navegación por mes y año, «Hoy» y «Borrar». */
 export function DatePickerSheet({ visible, value, title = 'Fecha', minDate, maxDate, onChange, onClear, onClose }: DatePickerSheetProps) {
-  const { colors } = useTheme();
+  const { colors, s, scale } = useTheme();
+  const dayDim = Math.max(40, s(44));
   const base = value ?? new Date();
   const [month, setMonth] = useState(() => new Date(base.getFullYear(), base.getMonth(), 1));
   useEffect(() => {
@@ -45,6 +46,13 @@ export function DatePickerSheet({ visible, value, title = 'Fecha', minDate, maxD
       setMonth(new Date(b.getFullYear(), b.getMonth(), 1));
     }
   }, [visible, value]);
+  // Al 135 % o más el mes va en su propio renglón para que las flechas no lo aprieten.
+  const stacked = scale >= 1.35;
+  const monthLabel = (
+    <Text variant="title3" align="center" style={stacked ? undefined : { flex: 1 }} numberOfLines={2} accessibilityLiveRegion="polite">
+      {cap(MONTHS[month.getMonth()])} {month.getFullYear()}
+    </Text>
+  );
 
   const today = startOfDay(new Date());
   const min = minDate ? startOfDay(minDate) : undefined;
@@ -65,31 +73,30 @@ export function DatePickerSheet({ visible, value, title = 'Fecha', minDate, maxD
 
   return (
     <Sheet visible={visible} title={title} onClose={onClose}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: s(16), paddingTop: s(8) }}>
+        {stacked ? monthLabel : null}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <IconButton icon="keyboard_double_arrow_left" accessibilityLabel="Año anterior" onPress={() => shift(-12)} />
           <IconButton icon="chevron_left" accessibilityLabel="Mes anterior" onPress={() => shift(-1)} />
-          <Text variant="title3" align="center" style={{ flex: 1 }} accessibilityLiveRegion="polite">
-            {cap(MONTHS[month.getMonth()])} {month.getFullYear()}
-          </Text>
+          {stacked ? <View style={{ flex: 1 }} /> : monthLabel}
           <IconButton icon="chevron_right" accessibilityLabel="Mes siguiente" onPress={() => shift(1)} />
           <IconButton icon="keyboard_double_arrow_right" accessibilityLabel="Año siguiente" onPress={() => shift(12)} />
         </View>
-        <View style={{ flexDirection: 'row', marginTop: 4 }}>
+        <View style={{ flexDirection: 'row', marginTop: s(4) }}>
           {DOW_HEAD.map((d, i) => (
             <Text key={i} size={12} color="muted" align="center" style={{ flex: 1, fontFamily: fontFamily.semibold }}>
               {d}
             </Text>
           ))}
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: s(4) }}>
           {cells.map((d, i) => {
-            if (!d) return <View key={i} style={{ width: `${100 / 7}%`, height: 48 }} />;
+            if (!d) return <View key={i} style={{ width: `${100 / 7}%`, aspectRatio: 1, maxHeight: dayDim + s(4) }} />;
             const sel = !!value && sameDay(d, value);
             const isToday = sameDay(d, today);
             const disabled = outOfRange(d);
             return (
-              <View key={i} style={{ width: `${100 / 7}%`, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+              <View key={i} style={{ width: `${100 / 7}%`, paddingVertical: s(2), alignItems: 'center', justifyContent: 'center' }}>
                 <Pressable
                   disabled={disabled}
                   onPress={() => pick(d)}
@@ -97,9 +104,10 @@ export function DatePickerSheet({ visible, value, title = 'Fecha', minDate, maxD
                   accessibilityState={{ selected: sel, disabled }}
                   accessibilityLabel={`${WEEKDAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()]} de ${d.getFullYear()}${isToday ? ', hoy' : ''}`}
                   style={({ pressed }) => ({
-                    width: 44,
-                    height: 44,
-                    borderRadius: 22,
+                    width: '100%',
+                    maxWidth: dayDim,
+                    aspectRatio: 1,
+                    borderRadius: 999,
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: sel ? colors.brand : pressed ? colors.soft : 'transparent',
@@ -120,7 +128,7 @@ export function DatePickerSheet({ visible, value, title = 'Fecha', minDate, maxD
             );
           })}
         </View>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        <View style={{ flexDirection: 'row', gap: s(8), marginTop: s(8) }}>
           {onClear ? (
             <Button
               title="Borrar"
@@ -158,7 +166,9 @@ export interface TimePickerSheetProps {
 
 /** Hora en dos pasos: hora (00–23) y minutos (cada `minuteStep`). */
 export function TimePickerSheet({ visible, value, title = 'Hora', minuteStep = 5, onChange, onClear, onClose }: TimePickerSheetProps) {
-  const { colors } = useTheme();
+  const { colors, s, touch, scale } = useTheme();
+  // Al 150 % o más, 4 columnas en lugar de 6 para que «:05» no se corte.
+  const cellW = scale >= 1.5 ? '25%' : '16.66%';
   const [h0, m0] = /^\d{1,2}:\d{2}/.test(value) ? value.split(':').map((x) => parseInt(x, 10)) : [NaN, NaN];
   const [hour, setHour] = useState<number | null>(Number.isFinite(h0) ? h0 : null);
   useEffect(() => {
@@ -170,15 +180,15 @@ export function TimePickerSheet({ visible, value, title = 'Hora', minuteStep = 5
   minutes.sort((a, b) => a - b);
 
   const cell = (label: string, sel: boolean, onPress: () => void, a11y: string) => (
-    <View key={label} style={{ width: '16.66%', padding: 3 }}>
+    <View key={label} style={{ width: cellW, padding: s(3) }}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
         accessibilityState={{ selected: sel }}
         accessibilityLabel={a11y}
         style={({ pressed }) => ({
-          height: 48,
-          borderRadius: 10,
+          minHeight: touch(48),
+          borderRadius: s(10),
           alignItems: 'center',
           justifyContent: 'center',
           borderWidth: 1,
@@ -195,9 +205,9 @@ export function TimePickerSheet({ visible, value, title = 'Hora', minuteStep = 5
 
   return (
     <Sheet visible={visible} title={title} subtitle={hour === null ? 'Elige la hora' : `Elige los minutos (${pad2(hour)}:__)`} onClose={onClose}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 13, paddingTop: 8, paddingBottom: 4, gap: 12 }}>
-        <View style={{ gap: 4 }}>
-          <Text variant="legend" color="muted" style={{ paddingHorizontal: 3 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: s(13), paddingTop: s(8), paddingBottom: s(4), gap: s(12) }}>
+        <View style={{ gap: s(4) }}>
+          <Text variant="legend" color="muted" style={{ paddingHorizontal: s(3) }}>
             Hora
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -205,8 +215,8 @@ export function TimePickerSheet({ visible, value, title = 'Hora', minuteStep = 5
           </View>
         </View>
         {hour !== null ? (
-          <View style={{ gap: 4 }}>
-            <Text variant="legend" color="muted" style={{ paddingHorizontal: 3 }}>
+          <View style={{ gap: s(4) }}>
+            <Text variant="legend" color="muted" style={{ paddingHorizontal: s(3) }}>
               Minutos
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -294,7 +304,7 @@ export function OptionSheet({
   icon,
   allowClear,
 }: OptionSheetProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<string[]>(selected);
   useEffect(() => {
@@ -356,7 +366,7 @@ export function OptionSheet({
       }
     >
       {searchable ? (
-        <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}>
+        <View style={{ paddingHorizontal: s(16), paddingTop: s(8), paddingBottom: s(8) }}>
           <SearchBar
             value={q}
             onChangeText={(t) => {
@@ -374,7 +384,7 @@ export function OptionSheet({
         </View>
       ) : null}
       {notice ? (
-        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 20, paddingBottom: 6 }}>
+        <View style={{ flexDirection: 'row', gap: s(6), alignItems: 'center', paddingHorizontal: s(20), paddingBottom: s(6) }}>
           <Icon name="cloud_off" size={16} color="muted" />
           <Text variant="caption" color="muted" style={{ flex: 1 }}>
             {notice}
@@ -386,7 +396,7 @@ export function OptionSheet({
         keyExtractor={(o) => o.value}
         keyboardShouldPersistTaps="handled"
         style={{ flexGrow: searchable ? 1 : 0 }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8 }}
+        contentContainerStyle={{ paddingHorizontal: s(16), paddingBottom: s(8) }}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.4}
         ListHeaderComponent={
@@ -404,18 +414,18 @@ export function OptionSheet({
         }
         ListEmptyComponent={
           loading ? (
-            <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+            <View style={{ paddingVertical: s(24), alignItems: 'center' }}>
               <Spinner size="sm" />
             </View>
           ) : (
-            <Text variant="caption" color="muted" align="center" style={{ paddingVertical: 20, paddingHorizontal: 12 }}>
+            <Text variant="caption" color="muted" align="center" style={{ paddingVertical: s(20), paddingHorizontal: s(12) }}>
               {emptyText}
             </Text>
           )
         }
         ListFooterComponent={
           loading && shown.length ? (
-            <View style={{ paddingVertical: 12, alignItems: 'center' }}>
+            <View style={{ paddingVertical: s(12), alignItems: 'center' }}>
               <Spinner size="sm" />
             </View>
           ) : undefined
@@ -431,7 +441,7 @@ export function OptionSheet({
           />
         )}
       />
-      {!searchable && !multiple ? <View style={{ height: 4, backgroundColor: colors.card }} /> : null}
+      {!searchable && !multiple ? <View style={{ height: s(4), backgroundColor: colors.card }} /> : null}
     </Sheet>
   );
 }
@@ -451,7 +461,7 @@ function OptionRow({
   multiple: boolean;
   onPress: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, s, touch } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -459,13 +469,13 @@ function OptionRow({
       accessibilityState={{ checked: selected }}
       accessibilityLabel={subtitle ? `${label}, ${subtitle}` : label}
       style={({ pressed }) => ({
-        minHeight: subtitle ? 60 : 52,
+        minHeight: touch(subtitle ? 60 : 52),
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 10,
+        gap: s(12),
+        paddingHorizontal: s(12),
+        paddingVertical: s(8),
+        borderRadius: s(10),
         backgroundColor: selected ? colors.brandSoft : pressed ? colors.soft : 'transparent',
       })}
     >
@@ -479,7 +489,7 @@ function OptionRow({
           {label}
         </Text>
         {subtitle ? (
-          <Text variant="caption" color="muted" numberOfLines={1}>
+          <Text variant="caption" color="muted" numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}

@@ -29,6 +29,7 @@ import { AppState } from 'react-native';
 import { downloadOfficialPdf, type OfficialPdfSource } from '../features/pdf/officialPdf';
 import { deletePdf, localPdfFile } from '../features/pdf/storage';
 import { getApiBaseUrl, getServerUrl } from './config';
+import { isTokenExpired, notifyUnauthorized } from '../api/client';
 
 /* ------------------------------------------------------------------ */
 /* Tipos                                                               */
@@ -84,6 +85,12 @@ export interface OutboxEntry {
   module?: ModuleWriteMeta;
   /** Motivo por el que espera sin enviarse (dependencia sin sincronizar, cambios anteriores…). */
   blockedReason?: string;
+  /**
+   * Id del usuario que lo capturó. Solo se envía con la sesión de ese usuario
+   * (tras un 401 queda guardado y sale al volver a entrar con la misma cuenta).
+   * Sin valor (items anteriores): cualquiera.
+   */
+  ownerId?: string;
 }
 
 /** Operación de módulo encolada (contrato api-movil-escrituras). */
@@ -176,7 +183,8 @@ const SENT_MAX = 30;
 
 export const OUTBOX_MSG = {
   notAccepted: 'El servidor aún no acepta reportes desde la app',
-  session: 'Tu sesión expiró. Inicia sesión de nuevo para enviar.',
+  session: 'Tu sesión venció, vuelve a entrar. Se enviará al iniciar sesión.',
+  otherUser: 'Lo capturó otro usuario. Entra con esa cuenta para enviarlo.',
   network: 'No se pudo conectar con el servidor.',
   timeout: 'No se pudo conectar con el servidor (tiempo agotado).',
   server: 'Error en el servidor. Se reintentará automáticamente.',
@@ -463,6 +471,7 @@ export async function enqueue(input: EnqueueInput): Promise<OutboxEntry> {
     updatedAt: now,
     sizeBytes: bodySize + files.reduce((s, f) => s + (f.size ?? 0), 0),
     module: input.module,
+    ownerId: currentUserId ?? undefined,
   };
   setItems([...snapshot.items, entry]);
   // Asegurar que quede escrito antes de devolver.
@@ -681,6 +690,31 @@ function firstValidationError(data: unknown): string | undefined {
   return undefined;
 }
 
+/* ------------------------------------------------------------------ */
+/* Usuario de la sesión                                                */
+/* ------------------------------------------------------------------ */
+
+let currentUserId: string | null = null;
+
+/**
+ * Usuario con sesión (AuthContext). Lo encolado se marca con él y solo se
+ * envía con su sesión. Al entrar se intenta enviar lo que quedó pendiente.
+ */
+export function setOutboxUser(id: string | number | null | undefined) {
+  const next = id === null || id === undefined || id === '' ? null : String(id);
+  const changed = next !== currentUserId;
+  currentUserId = next;
+  if (next && changed) {
+    // Lo que se detuvo por sesión vencida vuelve a la fila.
+    void loadOutbox().then(() => {
+      for (const i of snapshot.items) {
+        if (i.blockedReason === OUTBOX_MSG.session || i.blockedReason === OUTBOX_MSG.otherUser) patch(i.id, { blockedReason: undefined });
+      }
+      void flushOutbox();
+    });
+  }
+}
+
 export async function readToken(): Promise<string | null> {
   try {
     return await SecureStore.getItemAsync(TOKEN_KEY);
@@ -744,12 +778,24 @@ async function doFlush(opts: FlushOptions): Promise<FlushResult> {
   if (!getServerUrl()) return finish();
   const token = await readToken();
   if (!token) return finish(); // sin sesión: se enviará después de iniciar sesión
+  // Hasta saber quién tiene la sesión no se envía nada (lo de otro usuario espera).
+  if (!currentUserId) return finish();
+  if (isTokenExpired()) {
+    notifyUnauthorized(); // AuthContext regresa al login; la cola se conserva
+    return finish();
+  }
   if (!(await isOnline())) return finish();
 
   setFlushing(true);
   for (const id of queue) {
     const item = snapshot.items.find((i) => i.id === id);
     if (!item || !ready(item)) continue;
+
+    // Solo con la sesión de quien lo capturó.
+    if (item.ownerId && item.ownerId !== currentUserId) {
+      if (item.blockedReason !== OUTBOX_MSG.otherUser) patch(id, { blockedReason: OUTBOX_MSG.otherUser });
+      continue;
+    }
 
     // Verificar que los archivos sigan existiendo (nunca enviar incompleto).
     const missing = item.files.filter((f) => {
@@ -790,6 +836,22 @@ async function doFlush(opts: FlushOptions): Promise<FlushResult> {
     if (out.aborted) {
       patch(id, { status: 'pending', progress: 0 });
       continue;
+    }
+
+    // Sesión vencida/revocada: no es un error del envío. Queda pendiente (con su
+    // misma llave) y se manda al volver a entrar con el mismo usuario.
+    if (out.status === 401 || out.status === 419) {
+      patch(id, {
+        status: 'pending',
+        progress: 0,
+        attempts: current.attempts,
+        lastError: OUTBOX_MSG.session,
+        lastStatusCode: out.status,
+        blockedReason: OUTBOX_MSG.session,
+        nextAttemptAt: undefined,
+      });
+      notifyUnauthorized();
+      break;
     }
 
     if (out.ok) {

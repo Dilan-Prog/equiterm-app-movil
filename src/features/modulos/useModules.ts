@@ -1,6 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useCallback, useMemo } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import type { MobileModule } from '../../api/types';
 import { useCachedFetch, type CachedFetchState } from '../../hooks/useCachedFetch';
 import { cacheKeys } from '../../lib/cache';
@@ -28,11 +29,38 @@ export type ModulesState = CachedFetchState<MobileModule[]> & {
   visible: boolean;
 };
 
+/**
+ * Configuración sensible: el servidor solo la expone a administradores
+ * (`ModuleCatalogValidator::allowedFor`). Se filtra también aquí por si la
+ * caché local quedó de otra sesión.
+ */
+export const ADMIN_ONLY_MODULES = new Set(['credentials', 'settings', 'erp-settings', 'devops']);
+
+/** Grupo por omisión de los módulos nuevos si el servidor no manda `group`. */
+const DEFAULT_GROUPS: Record<string, string> = {
+  users: 'Sistema',
+  roles: 'Sistema',
+  credentials: 'Sistema',
+  settings: 'Sistema',
+  'erp-settings': 'Sistema',
+  devops: 'Sistema',
+  'technical-services': 'Administración',
+  goals: 'Administración',
+};
+
 /** Catálogo de módulos de solo lectura (`GET /modulos`), con caché sin conexión. */
 export function useModules(enabled = true): ModulesState {
+  const { user } = useAuth();
+  const isAdmin = !!user?.is_admin;
   const fetcher = useCallback(() => api.modules(), []);
   const state = useCachedFetch<MobileModule[]>(enabled ? cacheKeys.modules : null, fetcher);
-  const modules = useMemo(() => (Array.isArray(state.data) ? state.data : []), [state.data]);
+  const modules = useMemo(
+    () =>
+      (Array.isArray(state.data) ? state.data : [])
+        .filter((m) => isAdmin || !ADMIN_ONLY_MODULES.has(m.key))
+        .map((m) => ((m.group ?? '').trim() || !DEFAULT_GROUPS[m.key] ? m : { ...m, group: DEFAULT_GROUPS[m.key] })),
+    [state.data, isAdmin],
+  );
   const visible = enabled && ((state.loading && !state.error) || modules.length > 0);
   return { ...state, modules, visible };
 }

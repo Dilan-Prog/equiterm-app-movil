@@ -20,7 +20,7 @@ export interface IconButtonProps {
   hitSlop?: number;
 }
 
-/** Botón de ícono (A·03). Área táctil mínima 48. */
+/** Botón de ícono (A·03). Área táctil 48 al 100 % (escala con «Tamaño de la app», nunca menos de 40). */
 export function IconButton({
   icon,
   accessibilityLabel,
@@ -32,9 +32,9 @@ export function IconButton({
   style,
   hitSlop,
 }: IconButtonProps) {
-  const { colors } = useTheme();
+  const { colors, touch, s } = useTheme();
   const fab = variant === 'fab';
-  const dim = fab ? 60 : 48;
+  const dim = touch(fab ? 60 : 48);
   return (
     <Pressable
       accessibilityRole="button"
@@ -47,7 +47,7 @@ export function IconButton({
         {
           width: dim,
           height: dim,
-          borderRadius: variant === 'outline' ? 12 : dim / 2,
+          borderRadius: variant === 'outline' ? s(12) : dim / 2,
           alignItems: 'center',
           justifyContent: 'center',
           opacity: disabled ? 0.45 : 1,
@@ -60,7 +60,7 @@ export function IconButton({
         fab
           ? {
               backgroundColor: pressed ? colors.brandPressed : colors.brand,
-              borderWidth: 4,
+              borderWidth: s(4),
               borderColor: colors.card,
               boxShadow: boxShadow.fab,
               transform: [{ scale: pressed ? 0.96 : 1 }],

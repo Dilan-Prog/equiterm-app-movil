@@ -29,6 +29,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import type { ModuleRecordDetail, ModuleRecordSummary } from '../api/types';
 import type { WriteResponse } from '../api/forms';
+import { isTokenExpired, notifyUnauthorized, SESSION_EXPIRED_MSG } from '../api/client';
 import {
   applyOptimistic,
   confirmServerRecord,
@@ -578,7 +579,11 @@ export async function submitModuleWrite(input: ModuleWriteInput): Promise<WriteO
  */
 export async function sendModuleWriteOnline(input: ModuleWriteInput): Promise<WriteOutcome> {
   const token = await readToken();
-  if (!token) return { kind: 'error', entryId: null, status: 401, message: OUTBOX_MSG.session, kept: false };
+  if (!token) return { kind: 'error', entryId: null, status: 401, message: SESSION_EXPIRED_MSG, kept: false };
+  if (isTokenExpired()) {
+    notifyUnauthorized();
+    return { kind: 'error', entryId: null, status: 401, message: SESSION_EXPIRED_MSG, kept: false };
+  }
   if (!(await isOnline())) return { kind: 'error', entryId: null, status: 0, message: MODULE_WRITE_MSG.needsInternet, kept: false };
   const meta: ModuleWriteMeta = {
     module: input.module,
@@ -611,6 +616,10 @@ export async function sendModuleWriteOnline(input: ModuleWriteInput): Promise<Wr
     updatedAt: Date.now(),
   };
   const out = await xhrSend(fake, buildRequest(meta, toOutboxFiles(input.files), key, token, false));
+  if (out.status === 401 || out.status === 419) {
+    notifyUnauthorized(); // regresar al login
+    return { kind: 'error', entryId: null, status: out.status, message: SESSION_EXPIRED_MSG, kept: false };
+  }
   if (out.ok) {
     const res = await applyServerResult(null, meta, out.data).catch(() => null);
     return { kind: 'sent', entryId: null, id: res?.id ?? '', title: res?.title, response: out.data };

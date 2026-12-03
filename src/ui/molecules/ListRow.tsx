@@ -44,7 +44,7 @@ export function ListRow({
   divider = true,
   style,
 }: ListRowProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   const dotColor = subtitleDot ? (colors as Record<string, string>)[subtitleDot] : undefined;
   const lead =
     leading ??
@@ -53,9 +53,9 @@ export function ListRow({
     ) : icon ? (
       <View
         style={{
-          width: 44,
-          height: 44,
-          borderRadius: 10,
+          width: s(44),
+          height: s(44),
+          borderRadius: s(10),
           backgroundColor: selected ? colors.card : colors.brandSoft,
           alignItems: 'center',
           justifyContent: 'center',
@@ -70,14 +70,16 @@ export function ListRow({
       onPress={onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityState={{ selected: !!selected }}
+      // Sin nodo libre a la derecha la etiqueta es sólo el texto (sin glifos de íconos; anotación 8).
+      accessibilityLabel={trailing ? undefined : [title, subtitle].filter(Boolean).join(', ')}
       style={({ pressed }) => [
         {
-          minHeight: 68,
-          paddingHorizontal: 14,
-          paddingVertical: 12,
+          minHeight: s(68),
+          paddingHorizontal: s(14),
+          paddingVertical: s(12),
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 12,
+          gap: s(12),
           backgroundColor: selected ? colors.brandSoft : pressed ? colors.soft : 'transparent',
         },
         divider ? { borderBottomWidth: 1, borderBottomColor: colors.line } : null,
@@ -86,13 +88,13 @@ export function ListRow({
     >
       {lead}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text size={icon && !avatarName ? 16 : 15} style={{ fontFamily: fontFamily.semibold }} numberOfLines={1}>
+        <Text size={icon && !avatarName ? 16 : 15} style={{ fontFamily: fontFamily.semibold }} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-            {dotColor ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dotColor }} /> : null}
-            <Text variant="caption" color={dotColor ?? 'muted'} numberOfLines={1}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(6), marginTop: s(2) }}>
+            {dotColor ? <View style={{ width: s(7), height: s(7), borderRadius: s(4), backgroundColor: dotColor }} /> : null}
+            <Text variant="caption" color={dotColor ?? 'muted'} numberOfLines={2} style={{ flexShrink: 1 }}>
               {subtitle}
             </Text>
           </View>

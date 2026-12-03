@@ -17,7 +17,7 @@ export interface ProgressBarProps {
 
 /** Barra de progreso (A·10): 6 alto, radio 3. */
 export function ProgressBar({ value, tone = 'info', showLabel, trackColor, style }: ProgressBarProps) {
-  const { colors } = useTheme();
+  const { colors, s } = useTheme();
   const pct = Math.max(0, Math.min(100, value));
   const fill = tone === 'info' ? colors.infoSolid : tone === 'warn' ? colors.warn : tone === 'ok' ? colors.okSolid : colors.brand;
   const textColor = tone === 'info' ? colors.info : tone === 'warn' ? colors.warn : tone === 'ok' ? colors.ok : colors.brandInk;
@@ -25,10 +25,10 @@ export function ProgressBar({ value, tone = 'info', showLabel, trackColor, style
     <View
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}
-      style={[{ flexDirection: 'row', alignItems: 'center', gap: 12 }, style]}
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: s(12) }, style]}
     >
-      <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: trackColor ?? colors.line, overflow: 'hidden' }}>
-        <View style={{ width: `${pct}%`, height: '100%', borderRadius: 3, backgroundColor: fill }} />
+      <View style={{ flex: 1, height: s(6), borderRadius: s(3), backgroundColor: trackColor ?? colors.line, overflow: 'hidden' }}>
+        <View style={{ width: `${pct}%`, height: '100%', borderRadius: s(3), backgroundColor: fill }} />
       </View>
       {showLabel ? (
         <Text size={13} style={{ fontFamily: fontFamily.semibold, color: textColor }} tabular>
