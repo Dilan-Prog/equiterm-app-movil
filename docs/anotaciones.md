@@ -256,7 +256,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ## 15. Plan: todos los módulos completos en la app y funcionando sin internet
 
-- **Estado:** Pendiente (plan aprobado por definir fases)
+- **Estado:** Pendiente. Plan ajustado con las reglas de la bóveda (3 dic 2026); faltan por confirmar los 4 puntos de «Diferencias».
 - **Qué se necesita:** que los ~60 módulos del panel web se puedan **usar** desde
   la app (consultar, dar de alta, editar y, donde aplique, eliminar o cambiar de
   estado), no solo consultar, y que la mayoría funcionen **sin internet**.
@@ -307,11 +307,100 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
    idempotencia, conflicto), `tsc` en la app, y recorrido en la tablet con y sin
    internet.
 
+### Reglas reales por módulo (leídas de la bóveda de Obsidian, 3 dic 2026)
+
+Fuente: `Boveda mapeo/Equiterm-industries/07-Modulos-Negocio` y `04-Modelos-Base-Datos`.
+Resumen en la bóveda: `13-App-Movil/03-Plan-Offline-por-Modulo.md`.
+
+Leyenda:
+- **✅ offline:** se guarda en la Bandeja y se envía tal cual.
+- **🔄 offline + validación:** se guarda en la Bandeja; el servidor revalida al sincronizar (estado, saldo, versión) y, si ya no aplica, la app muestra el conflicto.
+- **🌐 solo con internet.**
+
+| Módulo | ✅ / 🔄 sin internet | 🌐 solo con internet | Ojo |
+|---|---|---|---|
+| Servicios Técnicos | 🔄 programar, editar, cambiar estado (manda el estado esperado) | — | Solo se edita en `draft`/`scheduled`; folio `SVC-` del servidor |
+| Reportes de Servicio | ✅ alta completa (ya funciona) | — | Si luego se agrega editar o firmar: 🔄 y rechazar si ya está `signed` |
+| Calendario | 🔄 reprogramar (manda fecha y hora originales) | — | 422 si está `completed`/`cancelled` |
+| Monitoreo | 🔄 registros de lectura o dosis | Programas, partidas y equipos | Falta columna de idempotencia en registros |
+| Clientes | 🔄 alta y edición de datos básicos (id local) | Acceso al portal, contraseñas, CFDI, borrar | `/clientes` trae RFC: cifrar la base local |
+| Planeación de Químicos | ✅ proyección (gana el último valor) | — | — |
+| Entrega de Material | 🔄 alta completa con firma | — | Falta idempotencia; folio `REM-` no atómico |
+| Cotizaciones | 🔄 alta y edición de borrador; marcar enviada o rechazada | Enviar por correo, aceptar (crea el pedido), PDF | Precios y tipo de cambio se recalculan en el servidor |
+| Pedidos | 🔄 registrar entrega (descuenta stock); cambiar estado | Generar CxC | **No se crean a mano**: nacen al aceptar la cotización |
+| Negocios | 🔄 alta, edición, mover de etapa (con `occurred_at`) | Acciones masivas, borrar | `register_customer` puede duplicar clientes |
+| Pipelines | — | Todo (es configuración) | En el teléfono solo lectura en caché |
+| Embudo de Venta | 🔄 mover etapa, reasignar | Mensajes, chat nuevo, configuración | — |
+| Bandeja de Leads | 🔄 alta, nota, tarea, editar contacto, asignar, etapa | WhatsApp, correo, agregar como cliente, convertir | — |
+| Listado de Productos | ✅ lectura en caché; vistas personales | — | **No mostrar `cost`** |
+| Carritos Abandonados | ✅ descartar | — | — |
+| Calculadora de Alberca | 🔄 vincular a cotización | — | — |
+| Proveedores | ✅ alta y edición; 🔄 borrar y proveedor principal | — | — |
+| Órdenes de Compra | 🔄 borrador en `pending` | Aceptar (mete inventario), generar CxP | Folio `PO-` sin bloqueo |
+| Inventario | 🔄 movimiento manual (manda el delta y no deja saldo negativo); ✅ ubicaciones | Edición masiva de stock | Solo cantidades enteras |
+| Traspasos | ✅ borrador; 🔄 recibir, cancelar | Enviar (`ship`, valida saldo) | — |
+| Conteos Físicos | 🔄 capturar líneas (ideal en almacén sin señal) | Crear (toma la foto del stock), cerrar, ajustar | — |
+| Proyectos | ✅ alta, edición, estado; 🔄 fases (formulario completo) | — | `syncPhases` recrea las fases |
+| Listas de Materiales | 🔄 alta y edición | Activar, borrar | Los ciclos solo se validan en el servidor |
+| MRP | — | Todo | Ya estaba en «Cálculos del servidor» |
+| Órdenes de Producción | 🔄 borrador | Liberar, consumir, terminar, cancelar | Mueven inventario y reservas |
+| Recolecciones | ✅ alta y edición; 🔄 fotos → firma → estatus, en ese orden | — | Módulo de campo por excelencia |
+| Envíos | 🔄 alta y cambio de estatus (solo hacia adelante) | Borrar | Al marcar `entregado`, la tienda manda correo al cliente |
+| Paqueterías | ✅ alta y edición | Borrar | — |
+| Órdenes (tienda) | 🔄 cambio de estatus (rechaza si cambió) | — | Dispara correos al cliente |
+| Cuentas por Cobrar y por Pagar | 🔄 alta manual y edición | Generar desde pedido u OC, cancelar, borrar | — |
+| Pagos | 🔄 registrar pago `pendiente` con comprobante | Aplicar a documentos, conciliar, cancelar, borrar | Un pago no se edita: se cancela y se registra otro |
+| Automatizaciones | — | Encender o apagar, ver ejecuciones | Activar manda correos y WhatsApp reales |
+| Auditoría | — | Lectura | **No guardarla en el teléfono** (datos personales) |
+| Tienda y sitio web | — | Productos, marcas, reglas de envío y menús completos; categorías y colecciones sin editor de bloques; páginas de servicio (información, galería, reseñas) | Editores en vivo y de bloques solo en el panel web |
+| Métodos de pago | — | Solo lectura, o edición con confirmación | Datos bancarios y Mercado Pago en vivo |
+| Marketing externo | — | Consulta; reintentar una conversión con confirmación | Enviar campañas solo en el panel web |
+| WhatsApp | — | Estado de la sesión, reconectar, probar conexión | El QR no se puede escanear con el mismo teléfono |
+
+**No existen en el panel:** Blog y SEO global (solo tablas sin pantalla). No se
+construyen.
+
+### Diferencias con lo que decidiste (para confirmar contigo)
+
+1. **Finanzas** (dijiste «completo sin internet»):
+   - Sí: alta y edición de CxC/CxP sin internet, y registrar pagos sin internet.
+   - Con internet: **aplicar un pago a facturas, conciliar y cancelar**, porque mueven saldos que pueden cambiar mientras tanto.
+2. **Automatizaciones** (dijiste «completo sin internet»): el editor de flujos es un lienzo visual que no cabe bien en el teléfono, y activar un flujo manda correos y WhatsApp reales. Propuesta: en la app, consultar y encender o apagar, con internet.
+3. **Configuración sensible** (dijiste «completos con internet, solo administradores»):
+   - Hoy la API móvil **prohíbe a propósito** Credenciales, Configuración, Configuración ERP y SEO.
+   - **DevOps** es una consola SQL contra producción: la bóveda recomienda **nunca** exponerla en la app.
+   - Propuesta: Configuración ERP sí (los catálogos de tipos de servicio y de reporte también se guardan sin internet); Configuración e Integraciones en solo lectura con secretos ocultos; Credenciales y DevOps fuera de la app.
+4. **Usuarios y Roles:** antes de permitir editarlos hay que corregir tres fallas del backend:
+   - **R-01:** cualquiera con permiso de usuarios puede hacerse administrador.
+   - **R-08:** la caché de permisos no se limpia al cambiar el rol.
+   - **W-01:** los tokens de la app no caducan ni se revocan al cambiar contraseña o rol.
+
+### Lo que el backend necesita antes de abrir escrituras (va en la fase 0)
+
+- **Llave de idempotencia para cualquier escritura de la app.**
+  - Hoy solo existe en reportes y servicios.
+  - Se hace con un middleware y una tabla de respuestas guardadas: un reintento devuelve lo mismo y no duplica.
+- **Folios con reintento.** Casi todos se calculan con `max()+1` sin bloqueo (PO, PRY, REQ, PRD, TRA, CNT, REC, COT, NEG, REM). Hay que reintentar cuando chocan.
+- **`occurred_at`:** la hora real en que se hizo la acción en el teléfono. Hoy el servidor usa la hora en que llega (etapas de negocio, primer contacto de un lead, etc.).
+- **Control de versión con `updated_at`** en formularios que reemplazan todo:
+  - fases de proyecto;
+  - partidas de recolección, BOM, cotización y traspaso.
+- **Inventario sin saldos negativos** en las escrituras de la app: hoy solo `ship` de traspasos y el consumo de producción lo validan.
+- **Permisos:**
+  - escrituras con `módulo,acción` + `view`;
+  - correr `permissions:sync` para los 13 módulos del ERP, que hoy no aparecen en Roles;
+  - un 403 en la Bandeja es error definitivo, no se reintenta.
+- **Respuestas sin datos sensibles:**
+  - sin `cost` de productos;
+  - sin RFC/CURP/NSS de usuarios;
+  - auditoría solo en línea.
+- **Caducidad y revocación de tokens** (W-01): lo dejamos anotado para la fase 3.
+
 ### Fases (para trabajar con varios agentes en paralelo)
 
 | Fase | Qué | Agentes | Archivos (sin choques) |
 |---|---|---|---|
-| **0. Base** | Motor de formularios + endpoints + sync (backend) · Renderizador de formularios + base SQLite + extensión de la Bandeja (app) | 2 en paralelo | backend: `app/Services/Mobile/*`, `routes/api/mobile.php` · app: `src/features/modulos/*`, `src/lib/*` |
+| **0. Base** | Motor de formularios + endpoints + sync + idempotencia genérica, `occurred_at`, versión `updated_at` y reintento de folios (backend) · Renderizador de formularios + base SQLite + extensión de la Bandeja (app) | 2 en paralelo | backend: `app/Services/Mobile/*`, `routes/api/mobile.php` · app: `src/features/modulos/*`, `src/lib/*` |
 | **1. Correcciones graves** | Anotaciones 4/10 (Perfil y cerrar sesión), 9 (Ver PDF en Android) | 1, en paralelo con la fase 0 | `app/(app)/(tabs)/*`, `app/(app)/_layout.tsx`, `app/(app)/pdf.tsx` |
 | **2. Módulos por grupo** | Configuración `form`/`actions` + adaptadores + pruebas de cada grupo | 5 en paralelo: Servicio, Ventas/CRM, Operación, Finanzas+Administración, Tienda+Marketing | un archivo `config/mobile_modules/<grupo>.php`, `app/Services/Mobile/Adapters/<Grupo>/` y `tests/Feature/Mobile/Modules/<Grupo>Test.php` por agente |
 | **3. Solo con internet y configuración** | Usuarios/Roles, WhatsApp, cálculos del servidor, configuración sensible (solo admin, secretos ocultos) | 2 en paralelo | archivos propios por grupo |
