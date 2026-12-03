@@ -4,18 +4,18 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnline } from '../../hooks/useOnline';
 import { useResponsive } from '../../hooks/useResponsive';
-import { formatDateTime, formatMoney } from '../../lib/format';
+import { formatDateTime } from '../../lib/format';
 import { MODULE_WRITE_MSG, discardModuleWrite, type WriteOutcome } from '../../lib/moduleWrites';
 import { getOutboxSnapshot } from '../../lib/outbox';
 import { useTheme } from '../../theme';
-import { Button, EmptyState, Header, Icon, StatusChip, Text, useToast } from '../../ui';
+import { Button, EmptyState, Header, Icon, Text, useToast } from '../../ui';
 import { ActionSheet, type PendingOperation } from '../formularios/ActionSheet';
 import { useFormSchema, useModuleAbilities } from '../formularios/hooks';
 import { Notice } from '../formularios/ModuleFormScreen';
 import { matchesVisibleWhen, type FormValues } from '../formularios/schema';
 import { responseWarnings } from '../formularios/submit';
 import { CachedNotice } from '../reportes/components/States';
-import { ChildSectionCard, FieldsCard, RecordDetailSkeleton } from './components';
+import { ChildSectionCard, FieldsCard, ModuleStatusChip, RecordDetailSkeleton, SummaryAmount } from './components';
 import { useLocalRecord, useRecordValues } from './useLocalModule';
 import { moduleIcon } from './useModules';
 
@@ -146,14 +146,15 @@ export function ModuleRecordDetail({ moduleKey, id: rawId, initialTitle, moduleL
 
   const ops: React.ReactNode[] = [];
   if (data && schema && !ab.hidden) {
-    if (ab.canEdit) ops.push(opButton('edit', 'Editar', 'edit', 'secondary', ab.needsInternet(schema.update), openEdit));
+    // `visible_when` de la operación (p. ej. servicios: editar solo en Borrador/Programado).
+    if (ab.canEdit && matchesVisibleWhen(schema.update?.visible_when, recordValues)) ops.push(opButton('edit', 'Editar', 'edit', 'secondary', ab.needsInternet(schema.update), openEdit));
     if (!isLocal) {
       for (const a of visibleActions) {
         ops.push(opButton(`a-${a.key}`, a.label, moduleIcon(a.icon), a.danger ? 'dangerSoft' : 'tonal', ab.needsInternet(a), () => setOperation({ kind: 'action', action: a })));
       }
     }
     if (isLocal) ops.push(opButton('discard', 'Descartar alta', 'delete', 'dangerSoft', false, () => void deleteLocal()));
-    else if (ab.canDelete && schema.delete) {
+    else if (ab.canDelete && schema.delete && matchesVisibleWhen(schema.delete.visible_when, recordValues)) {
       const del = schema.delete;
       ops.push(opButton('delete', 'Eliminar', 'delete', 'dangerSoft', ab.needsInternet(del), () => setOperation({ kind: 'delete', op: del })));
     }
@@ -240,7 +241,7 @@ export function ModuleRecordDetail({ moduleKey, id: rawId, initialTitle, moduleL
                 </Text>
               ) : null}
             </View>
-            <StatusChip status={data.status} label={data.status_label} size="md" />
+            <ModuleStatusChip status={data.status} label={data.status_label} size="md" />
           </View>
           {hasAmount || dateText ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 20, rowGap: 6 }}>
@@ -252,11 +253,7 @@ export function ModuleRecordDetail({ moduleKey, id: rawId, initialTitle, moduleL
                   </Text>
                 </View>
               ) : null}
-              {hasAmount ? (
-                <Text size={20} weight="bold" tabular style={{ marginLeft: 'auto' }}>
-                  {formatMoney(data.amount)}
-                </Text>
-              ) : null}
+              {hasAmount ? <SummaryAmount record={data} size={20} /> : null}
             </View>
           ) : null}
         </View>

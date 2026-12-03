@@ -68,6 +68,8 @@ export function ActionSheet({ operation, module, moduleLabel, onlineOnly, record
     ? operation.op.confirm || `¿Eliminar «${recordTitle ?? 'este registro'}»?`
     : operation.action.confirm || (visibleFields.length ? undefined : `¿${operation.action.label}?`);
   const icon: IconName = isDelete ? 'delete' : moduleIcon(operation.action.icon);
+  /** Nota de la acción (p. ej. «Requiere además el permiso …»). */
+  const help = !isDelete ? operation.action.help?.trim() || null : null;
 
   const run = async (extraData?: Record<string, unknown>) => {
     if (busy) return;
@@ -163,7 +165,7 @@ export function ActionSheet({ operation, module, moduleLabel, onlineOnly, record
         icon={icon}
         danger={danger}
         title={blocked ? MODULE_WRITE_MSG.needsInternet : label}
-        message={blocked ? 'Esta operación solo se puede hacer con conexión a internet.' : confirm}
+        message={blocked ? 'Esta operación solo se puede hacer con conexión a internet.' : [confirm, help].filter(Boolean).join('\n\n')}
         confirmLabel={label}
         loading={busy}
         onCancel={onClose}
@@ -204,6 +206,7 @@ export function ActionSheet({ operation, module, moduleLabel, onlineOnly, record
             {confirm}
           </Text>
         ) : null}
+        {help && !shown ? <Notice icon="info" tone="info" text={help} /> : null}
         {banner ? <Notice icon="error" tone="err" text={banner} /> : null}
         {visibleFields.length ? (
           <View>

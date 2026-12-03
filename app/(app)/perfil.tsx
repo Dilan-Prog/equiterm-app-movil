@@ -132,7 +132,7 @@ export default function PerfilScreen() {
                 title="Más módulos"
                 subtitle={
                   modules.modules.length
-                    ? `${modules.modules.length} ${modules.modules.length === 1 ? 'módulo' : 'módulos'} del panel · Solo consulta`
+                    ? `${modules.modules.length} ${modules.modules.length === 1 ? 'módulo' : 'módulos'} del panel · Consulta y captura`
                     : 'Cargando módulos…'
                 }
                 chevron

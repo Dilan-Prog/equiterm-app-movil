@@ -53,8 +53,8 @@ const KNOWN: Record<string, [string, ChipTone]> = {
 };
 
 /** Deduce tono (y etiqueta por defecto) a partir del status del API. */
-export function statusTone(status?: string | null): { tone: ChipTone; label?: string } {
-  const key = (status ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+export function statusTone(status?: unknown): { tone: ChipTone; label?: string } {
+  const key = (status == null ? '' : String(status)).trim().toLowerCase().replace(/[\s-]+/g, '_');
   if (KNOWN[key]) return { tone: KNOWN[key][1], label: KNOWN[key][0] };
   const s = key;
   if (/(firmad|signed)/.test(s)) return { tone: 'ok' };
@@ -93,7 +93,7 @@ export interface StatusChipProps {
 export function StatusChip({ status, label, tone, dot = true, icon, size = 'sm', style }: StatusChipProps) {
   const { colors, s } = useTheme();
   const guess = statusTone(status ?? label);
-  const text = label || guess.label || status;
+  const text = label != null && label !== '' ? String(label) : guess.label || (status != null && status !== '' ? String(status) : '');
   if (!text) return null;
   const c = toneColors(tone ?? guess.tone, colors);
   const md = size === 'md';

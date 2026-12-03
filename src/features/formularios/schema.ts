@@ -369,17 +369,35 @@ function validateField(f: FormField, v: unknown, mode: 'create' | 'update'): str
       if (typeof f.max === 'number' && s.length > f.max) return `Máximo ${f.max} caracteres.`;
     }
     if (f.pattern) {
-      try {
-        const re = new RegExp(f.pattern.replace(/^\/(.*)\/[a-z]*$/i, '$1'));
-        if (!re.test(s)) return 'El formato no es válido.';
-      } catch {
-        // patrón no compatible con JS: lo valida el servidor
-      }
+      const re = phpRegex(f.pattern);
+      if (re && !re.test(s)) return 'El formato no es válido.';
     }
   }
   if (Array.isArray(v) && (t === 'lines' || t === 'photos' || t === 'multiselect' || t === 'tags' || t === 'relation' || t === 'keyvalue')) {
     if (typeof f.min === 'number' && v.length < f.min) return t === 'lines' ? `Agrega al menos ${f.min} renglón${f.min === 1 ? '' : 'es'}.` : `Elige al menos ${f.min}.`;
     if (typeof f.max === 'number' && v.length > f.max) return `Máximo ${f.max}.`;
+  }
+  return null;
+}
+
+/**
+ * Regla `regex` de Laravel (PCRE con delimitador: `/…/`, `#…#i`, `~…~u`) → RegExp de JS.
+ * Sin delimitador se usa tal cual. null si JS no la entiende (la valida el servidor).
+ */
+export function phpRegex(pattern: string): RegExp | null {
+  let body = pattern;
+  let flags = '';
+  const m = /^([^\w\s\\])([\s\S]*)\1([a-zA-Z]*)$/.exec(pattern);
+  if (m) {
+    body = m[2];
+    flags = [...new Set(m[3].split('').filter((c) => 'imsu'.includes(c)))].join('');
+  }
+  for (const fl of [flags, flags.replace('u', '')]) {
+    try {
+      return new RegExp(body, fl);
+    } catch {
+      // probar sin `u` (más permisivo con escapes de PCRE)
+    }
   }
   return null;
 }
@@ -645,6 +663,8 @@ export function buildOptimisticCreate(
     status: null,
     status_label: null,
     amount: money ? parseNumber(values[money.key]) : null,
+    amount_label: money ? money.label : null,
+    amount_type: money ? 'money' : null,
     date: now,
   };
   return { row, detail: { ...row, module_label: moduleLabel ?? null, fields: optimisticFields(fields, values, lookup), children: [] } };

@@ -138,6 +138,10 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
   };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
+  // Token con el que sale esta petición: un 401 solo cierra la sesión si fue con el
+  // token vigente (una petición sin token, p. ej. en el arranque por enlace profundo
+  // antes de restaurar la sesión, o con un token anterior, no significa que venció).
+  const sentToken = authToken;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -179,7 +183,7 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
         ? (data as { message: string }).message
         : defaultMessage(res.status);
     if (res.status === 401 && !opts.skipAuthHandler) {
-      unauthorizedHandler?.();
+      if (sentToken && sentToken === authToken) unauthorizedHandler?.();
       // El servidor responde «Unauthenticated.»: mensaje claro para el usuario.
       throw new ApiError(SESSION_EXPIRED_MSG, 401, data);
     }

@@ -31,7 +31,7 @@ import {
   type SheetOption,
 } from '../../ui';
 import { useCatalog, useCatalogLabels } from './hooks';
-import { catalogRequest, isLocalFile, newLine, remoteUrl, withRowChange, type FormErrors, type FormValues, type LocalFileValue } from './schema';
+import { catalogRequest, isLocalFile, matchesVisibleWhen, newLine, remoteUrl, withRowChange, type FormErrors, type FormValues, type LocalFileValue } from './schema';
 
 /* ------------------------------------------------------------------ */
 /* Contexto común                                                      */
@@ -635,7 +635,7 @@ function LinesField({ field, value, onChange, error, errors, env, readOnly }: Fi
               />
             ) : null}
           </View>
-          {sub.map((s) => (
+          {sub.filter((s) => matchesVisibleWhen(s.visible_when, { ...env.form, ...row })).map((s) => (
             <FieldControl
               key={s.key}
               field={s}
@@ -785,16 +785,60 @@ function PhotosField({ field, value, onChange, error, env, readOnly }: FieldProp
   );
 }
 
+/** `accept` del backend (`['pdf','jpg']` o `"pdf,jpg"` / `.pdf`) → extensiones en minúsculas. */
+function acceptList(accept: FormField['accept']): string[] {
+  const raw = Array.isArray(accept) ? accept : typeof accept === 'string' ? accept.split(',') : [];
+  return raw.map((x) => String(x).trim().replace(/^\./, '').toLowerCase()).filter((x) => x && !x.includes('/'));
+}
+
+const EXT_MIME: Record<string, string> = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  heic: 'image/heic',
+  csv: 'text/csv',
+  txt: 'text/plain',
+  xml: 'application/xml',
+  zip: 'application/zip',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+/** Filtro del selector: MIME de las extensiones conocidas; si alguna no se conoce, sin filtro (se revisa al elegir). */
+function acceptMimes(exts: string[]): string[] | undefined {
+  if (!exts.length || exts.some((e) => !EXT_MIME[e])) return undefined;
+  return [...new Set(exts.map((e) => EXT_MIME[e]))];
+}
+
+function formatKb(kb: number): string {
+  return kb >= 1024 ? `${Math.round((kb / 1024) * 10) / 10} MB` : `${kb} KB`;
+}
+
 function FileField({ field, value, onChange, error, env, readOnly }: FieldProps) {
   const { colors } = useTheme();
   const toast = useToast();
   const disabled = env.disabled || readOnly;
   const name = isLocalFile(value) ? value.name : remoteUrl(value)?.split('/').pop()?.split('?')[0];
+  const exts = acceptList(field.accept);
   const pick = async () => {
     try {
-      const res = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
+      const res = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false, type: acceptMimes(exts) });
       if (res.canceled || !res.assets?.length) return;
       const a = res.assets[0];
+      const ext = (a.name ?? '').split('.').pop()?.toLowerCase() ?? '';
+      if (exts.length && ext && !exts.includes(ext)) {
+        toast.show({ kind: 'warning', title: 'Tipo de archivo no permitido', message: `Usa: ${exts.join(', ')}.` });
+        return;
+      }
+      if (typeof field.max_kb === 'number' && typeof a.size === 'number' && a.size > field.max_kb * 1024) {
+        toast.show({ kind: 'warning', title: 'Archivo muy grande', message: `Máximo ${formatKb(field.max_kb)}.` });
+        return;
+      }
       onChange({ local: true, uri: a.uri, name: a.name || 'archivo', type: a.mimeType || 'application/octet-stream' } satisfies LocalFileValue);
     } catch (e) {
       toast.show({ kind: 'error', title: 'No se pudo elegir el archivo', message: e instanceof Error ? e.message : undefined });

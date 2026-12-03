@@ -4,6 +4,39 @@ import type { ModuleChildSection, ModuleField, ModuleRecordSummary } from '../..
 import { formatDate, formatDateTime, formatMoney, formatNumber } from '../../lib/format';
 import { focusRing, fontFamily, useTheme } from '../../theme';
 import { Icon, Skeleton, StatusChip, Text, type IconName } from '../../ui';
+import { moduleStatusTone } from './status';
+
+/** Monto principal del resumen: dinero (default) o cantidad según `amount_type`. */
+export function formatSummaryAmount(r: Pick<ModuleRecordSummary, 'amount' | 'amount_type'>): string {
+  return r.amount_type === 'number' ? formatNumber(r.amount) : formatMoney(r.amount);
+}
+
+/** Chip de estatus de un registro de módulo, con color por palabra clave. */
+export function ModuleStatusChip({ status, label, size }: { status?: string | null; label?: string | null; size?: 'sm' | 'md' }) {
+  return <StatusChip status={status} label={label} tone={moduleStatusTone(status, label)} size={size} />;
+}
+
+/** Monto con su etiqueta arriba (p. ej. «Saldo» / $0.00), alineado a la derecha. */
+export function SummaryAmount({ record, size = 15 }: { record: ModuleRecordSummary; size?: number }) {
+  const text = formatSummaryAmount(record);
+  const label = record.amount_label?.trim();
+  return (
+    <View
+      style={{ marginLeft: 'auto', alignItems: 'flex-end' }}
+      accessible
+      accessibilityLabel={label ? `${label}: ${text}` : text}
+    >
+      {label ? (
+        <Text variant="legend" weight="regular" color="muted" numberOfLines={1}>
+          {label}
+        </Text>
+      ) : null}
+      <Text size={size} weight="bold" tabular>
+        {text}
+      </Text>
+    </View>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* Lista                                                               */
@@ -45,7 +78,7 @@ export const ModuleRecordCard = memo(function ModuleRecordCard({ record, onPress
         <Text size={16} style={{ flex: 1, fontFamily: fontFamily.semibold }} numberOfLines={2}>
           {record.title || `Registro #${record.id}`}
         </Text>
-        <StatusChip status={record.status} label={record.status_label} />
+        <ModuleStatusChip status={record.status} label={record.status_label} />
       </View>
       {record.subtitle ? (
         <Text size={14} color="muted" numberOfLines={2}>
@@ -65,11 +98,7 @@ export const ModuleRecordCard = memo(function ModuleRecordCard({ record, onPress
               </Text>
             </View>
           ) : null}
-          {hasAmount ? (
-            <Text size={15} style={{ marginLeft: 'auto', fontFamily: fontFamily.bold }} tabular>
-              {formatMoney(record.amount)}
-            </Text>
-          ) : null}
+          {hasAmount ? <SummaryAmount record={record} /> : null}
         </View>
       ) : null}
     </Pressable>
@@ -179,7 +208,7 @@ export function FieldValue({ field }: { field: ModuleField }) {
       );
     }
     case 'status':
-      return <StatusChip status={str} label={str} style={{ marginTop: 2 }} />;
+      return <StatusChip status={str} label={str} tone={moduleStatusTone(str, str)} style={{ marginTop: 2 }} />;
     case 'email':
       return <LinkValue text={str} url={`mailto:${str.trim()}`} icon="mail" />;
     case 'phone':

@@ -383,6 +383,8 @@ export async function saveServerDetail(module: string, id: string, detail: Modul
     status: detail.status ?? null,
     status_label: detail.status_label ?? null,
     amount: detail.amount ?? null,
+    amount_label: detail.amount_label ?? null,
+    amount_type: detail.amount_type ?? null,
     date: detail.date ?? null,
   };
   const rowJson = JSON.stringify(row);

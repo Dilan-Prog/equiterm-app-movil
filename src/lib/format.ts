@@ -16,12 +16,22 @@ export function parseDate(value: unknown): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
-function hasTime(value: unknown): boolean {
+/** `2026-12-31T00:00:00-06:00` y similares: fecha sin hora real (medianoche exacta). */
+const MIDNIGHT = /^(\d{4}-\d{2}-\d{2})[T ]00:00(:00(\.0+)?)?([+-]\d{2}:?\d{2})?$/;
+
+function hasClock(value: unknown): boolean {
   return typeof value === 'string' && /\d{2}:\d{2}/.test(value);
 }
 
+/** Tiene hora y no es medianoche exacta (las fechas puras llegan como `…T00:00:00±hh:mm`). */
+function hasTime(value: unknown): boolean {
+  return hasClock(value) && !MIDNIGHT.test(String(value).trim());
+}
+
 export function formatDate(value: unknown, fallback = '—'): string {
-  const d = parseDate(value);
+  // Fecha pura con zona: usar el día escrito (no correrlo por la zona del teléfono).
+  const midnight = typeof value === 'string' ? MIDNIGHT.exec(value.trim()) : null;
+  const d = parseDate(midnight ? midnight[1] : value);
   if (!d) return typeof value === 'string' && value ? value : fallback;
   return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
 }
@@ -41,7 +51,7 @@ export function formatDateTime(value: unknown, fallback = '—'): string {
 
 export function formatTime(value: unknown, fallback = ''): string {
   const d = parseDate(value);
-  if (!d || !hasTime(value)) return fallback;
+  if (!d || !hasClock(value)) return fallback;
   return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
 }
 

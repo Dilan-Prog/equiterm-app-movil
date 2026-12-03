@@ -223,7 +223,7 @@ export default function HomeScreen() {
                   key="modulos"
                   icon="apps"
                   title="Más módulos"
-                  subtitle={modules.modules.length ? `${plural(modules.modules.length, 'módulo', 'módulos')} · Solo consulta` : undefined}
+                  subtitle={modules.modules.length ? `${plural(modules.modules.length, 'módulo', 'módulos')} · Consulta y captura` : undefined}
                   loading={modules.loading && !modules.modules.length}
                   onPress={() => router.push('/modulos')}
                 />

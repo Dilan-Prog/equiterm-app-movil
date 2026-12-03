@@ -11,6 +11,7 @@ import { View } from 'react-native';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { OutboxProvider, useOutbox } from '../src/context/OutboxContext';
+import { useFrozenWhile, useKeyboardVisible } from '../src/hooks/useKeyboardVisible';
 import { useOnline } from '../src/hooks/useOnline';
 import { ThemeProvider, ThemeTransition, useTheme } from '../src/theme';
 import { ConnectionBanner, SessionLoader, ToastProvider, useConnectionBanner } from '../src/ui';
@@ -42,6 +43,10 @@ function RootNavigator() {
  * Banner de conexión global bajo la barra de estado. Cuando está visible
  * "consume" el inset superior: las pantallas (Header/Screen usan
  * `useSafeAreaInsets`) reciben top = 0.
+ *
+ * Con el teclado abierto (alguien escribe en un formulario) el banner no
+ * mueve el layout: si aparece, se superpone arriba; si desaparece, su espacio
+ * se conserva. Al cerrar el teclado se acomoda en su lugar.
  */
 function AppShell() {
   const { colors, isDark } = useTheme();
@@ -49,20 +54,31 @@ function AppShell() {
   const online = useOnline();
   const { pendingCount, flush } = useOutbox();
   const banner = useConnectionBanner(online, { onReconnect: flush });
+  // Sin teclado el espacio del banner sigue al banner; con teclado queda congelado.
+  const inline = useFrozenWhile(useKeyboardVisible(), !!banner);
+  const overlay = !!banner && !inline;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style={isDark ? 'light' : 'dark'} animated />
-      {banner ? (
+      {inline ? (
         <View style={{ paddingTop: insets.top, backgroundColor: colors.card }}>
-          <ConnectionBanner state={banner} pendingCount={pendingCount} />
+          <ConnectionBanner state={banner ?? 'reconnected'} pendingCount={pendingCount} />
         </View>
       ) : null}
-      <SafeAreaInsetsContext.Provider value={banner ? { ...insets, top: 0 } : insets}>
+      <SafeAreaInsetsContext.Provider value={inline ? { ...insets, top: 0 } : insets}>
         <ToastProvider>
           <RootNavigator />
         </ToastProvider>
       </SafeAreaInsetsContext.Provider>
+      {overlay && banner ? (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, elevation: 20, paddingTop: insets.top, backgroundColor: colors.card }}
+        >
+          <ConnectionBanner state={banner} pendingCount={pendingCount} />
+        </View>
+      ) : null}
       <ThemeTransition />
     </View>
   );

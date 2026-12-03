@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { ApiError } from '../../api/client';
 import { formsApi } from '../../api/forms';
+import { useFrozenWhile, useKeyboardVisible } from '../../hooks/useKeyboardVisible';
 import { useOnline } from '../../hooks/useOnline';
 import { useResponsive } from '../../hooks/useResponsive';
 import { getLocalRecord, getRecordValues, saveRecordValues } from '../../lib/db';
@@ -32,6 +33,8 @@ export function ModuleFormScreen({ module, mode, recordId, outboxId, moduleLabel
   const { colors } = useTheme();
   const { isTablet } = useResponsive();
   const online = useOnline();
+  // Aviso de conexión dentro del formulario: no cambia mientras se escribe (no empuja los campos).
+  const noticeOnline = useFrozenWhile(useKeyboardVisible(), online);
   const toast = useToast();
   const { schema, loading: schemaLoading, error: schemaError, reload } = useFormSchema(module);
   const abilities = useModuleAbilities(module, schema);
@@ -234,9 +237,9 @@ export function ModuleFormScreen({ module, mode, recordId, outboxId, moduleLabel
   else
     body = (
       <View style={{ gap: 16 }}>
-        {blockedOffline ? (
+        {needsInternet && noticeOnline === false ? (
           <Notice icon="cloud_off" tone="warn" text={`${MODULE_WRITE_MSG.needsInternet}. Este formulario solo se guarda con conexión.`} />
-        ) : online === false ? (
+        ) : noticeOnline === false ? (
           <Notice icon="outbox" tone="info" text="Sin conexión: se guardará en la Bandeja de salida y se enviará al reconectar." />
         ) : null}
         {banner ? <Notice icon="error" tone="err" text={banner} /> : null}

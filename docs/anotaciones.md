@@ -128,7 +128,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 7. «Más módulos»: monto principal sin etiqueta y estados sin color
 
-- **Estado:** Pendiente
+- **Estado:** Corregido, pendiente de probar en tablet. El backend manda `amount_label`/`amount_type` en el resumen (tomados del campo declarado: «Saldo», «Existencia» como cantidad); los chips se colorean por palabra clave (pagado/activo/disponible verde, pendiente/parcial/borrador ámbar, cancelado/vencido/agotado rojo, en proceso/enviado azul) y las fechas a medianoche exacta se muestran sin hora.
 - **Qué pasa:**
   - En Cuentas por Cobrar el monto grande de la tarjeta y del detalle es el
     **saldo** (sale $0.00 en las pagadas), pero no dice «Saldo»; se confunde con

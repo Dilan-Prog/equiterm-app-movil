@@ -108,6 +108,10 @@ export interface ModuleRecordSummary {
   status?: string | null;
   status_label?: string | null;
   amount?: number | null;
+  /** Qué es el monto (p. ej. «Saldo», «Existencia»); lo deduce el backend del campo declarado. */
+  amount_label?: string | null;
+  /** `money` (default) o `number` (cantidades: existencia, calificación…). */
+  amount_type?: 'money' | 'number' | (string & {}) | null;
   /** ISO 8601. */
   date?: string | null;
 }
