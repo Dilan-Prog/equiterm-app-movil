@@ -251,3 +251,75 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
   4 y 10).
 - «Cómo llegar» (abre la app de mapas) y «Elegir de la galería».
 
+
+---
+
+## 15. Plan: todos los módulos completos en la app y funcionando sin internet
+
+- **Estado:** Pendiente (plan aprobado por definir fases)
+- **Qué se necesita:** que los ~60 módulos del panel web se puedan **usar** desde
+  la app (consultar, dar de alta, editar y, donde aplique, eliminar o cambiar de
+  estado), no solo consultar, y que la mayoría funcionen **sin internet**.
+
+### Decisiones de Dilan (3 dic 2026)
+
+| Grupo | Módulos | Sin internet |
+|---|---|---|
+| **Servicio** | Servicios Técnicos, Reportes de Servicio, Calendario de Servicios, Monitoreo de Clientes | ✅ Completo (consulta + altas/cambios en cola) |
+| **Ventas y CRM** | Clientes, Cotizaciones, Negocios, Pipelines, Pedidos, Listado de Productos, Bandeja de Leads, Carritos Abandonados, Calculadora de Alberca | ✅ Completo |
+| **Operación** | Proveedores, Órdenes de Compra, Entrega de Material, Planeación de Químicos, Inventario, Proyectos, Listas de Materiales, Órdenes de Producción, Recolecciones, Traspasos de Almacén, Conteos Físicos, Órdenes (tienda), Envíos, Paqueterías | ✅ Completo |
+| **Finanzas** | Cuentas por Cobrar, Cuentas por Pagar, Pagos | ✅ Completo |
+| **Administración** | Automatizaciones, Auditoría Sistema (solo lectura siempre) | ✅ Completo |
+| **Solo con internet** (sin internet: ver lo último guardado, sin crear ni editar) | WhatsApp; **Marketing externo**: Email Marketing, Google Ads, Conversiones a Google, Rastreo de Anuncios; **Cálculos del servidor**: Dashboard, Estadísticas, Analíticas, MRP, Embudo de Venta; **Usuarios y Roles**; **Tienda y sitio web**: Productos, Categorías, Marcas, Colecciones, Galería, Menú, Inicio-Secciones, Páginas de Servicio, Blog, Métodos de Pago, Reglas de Envío | 🌐 Solo con internet |
+| **Configuración sensible** | Credenciales, Configuración, Configuración ERP, SEO Global, DevOps | 🌐 Completos con internet, **solo administradores**, valores secretos ocultos hasta pedirlos |
+
+### Cómo se construye (arquitectura)
+
+1. **Motor genérico de formularios (backend).** Cada módulo declara en
+   `config/mobile_modules/` además de `list`/`detail` un bloque `form`
+   (campos, tipos, catálogos, validación) y `actions` (crear, editar, eliminar,
+   cambiar estado). Endpoints nuevos en `routes/api/mobile.php`:
+   - `GET /modulos/{m}/esquema` (formulario y catálogos para la app),
+   - `POST /modulos/{m}`, `PUT /modulos/{m}/{id}`, `DELETE /modulos/{m}/{id}`,
+     `POST /modulos/{m}/{id}/acciones/{accion}`,
+   - `GET /modulos/{m}/sync?desde=` (cambios desde la última sincronización,
+     para tener los datos sin internet).
+   Permisos `create`/`edit`/`delete` del panel, `Idempotency-Key` en toda
+   escritura y `updated_at` para detectar conflictos.
+2. **Reglas de negocio = las del panel.** Las altas y cambios no guardan el
+   modelo "a mano": llaman a los mismos servicios/validaciones del panel
+   (folios, movimientos de inventario, aplicación de pagos, totales de
+   cotización, etc.) mediante un **adaptador por módulo** cuando el módulo tiene
+   lógica propia.
+3. **Formularios genéricos (app).** Un renderizador arma la pantalla de alta y
+   edición a partir del esquema (texto, número, dinero, fecha, selector de
+   catálogo, sí/no, partidas/renglones, fotos, firma).
+4. **Datos sin internet (app).** Base local (SQLite, `expo-sqlite`) con los
+   registros y catálogos de cada módulo, sincronizada en segundo plano.
+   - Altas y cambios sin internet van a la **Bandeja de salida** (la que ya
+     existe), con ID temporal y folio provisional; al reconectar se envían en
+     orden y se cambia al folio oficial.
+   - **Conflictos:** si el registro cambió en el servidor mientras tanto, la app
+     avisa y deja elegir (mantener lo mío / lo del servidor).
+   - Módulos 🌐: sin internet se ven los datos guardados y los botones de crear
+     o editar muestran «Necesitas internet para esto».
+5. **Pruebas:** pruebas de Laravel por módulo (alta, edición, permisos,
+   idempotencia, conflicto), `tsc` en la app, y recorrido en la tablet con y sin
+   internet.
+
+### Fases (para trabajar con varios agentes en paralelo)
+
+| Fase | Qué | Agentes | Archivos (sin choques) |
+|---|---|---|---|
+| **0. Base** | Motor de formularios + endpoints + sync (backend) · Renderizador de formularios + base SQLite + extensión de la Bandeja (app) | 2 en paralelo | backend: `app/Services/Mobile/*`, `routes/api/mobile.php` · app: `src/features/modulos/*`, `src/lib/*` |
+| **1. Correcciones graves** | Anotaciones 4/10 (Perfil y cerrar sesión), 9 (Ver PDF en Android) | 1, en paralelo con la fase 0 | `app/(app)/(tabs)/*`, `app/(app)/_layout.tsx`, `app/(app)/pdf.tsx` |
+| **2. Módulos por grupo** | Configuración `form`/`actions` + adaptadores + pruebas de cada grupo | 5 en paralelo: Servicio, Ventas/CRM, Operación, Finanzas+Administración, Tienda+Marketing | un archivo `config/mobile_modules/<grupo>.php`, `app/Services/Mobile/Adapters/<Grupo>/` y `tests/Feature/Mobile/Modules/<Grupo>Test.php` por agente |
+| **3. Solo con internet y configuración** | Usuarios/Roles, WhatsApp, cálculos del servidor, configuración sensible (solo admin, secretos ocultos) | 2 en paralelo | archivos propios por grupo |
+| **4. Resto de anotaciones** | 1, 2, 3, 5–8, 11–14 (teclado animado, zoom, tema claro, contadores, textos…) | 2–3 en paralelo | por pantalla |
+| **5. Verificación** | Pruebas completas, APK nuevo, recorrido en tablet con y sin internet, actualizar este documento | 1 | — |
+
+- Cada fase termina con pruebas en verde, commit en español y push
+  (`main-equiterm` + `main-dev` en backend, `main` en la app).
+- Riesgo principal: módulos con lógica compleja (inventario, pagos, producción,
+  cotizaciones con partidas) requieren adaptador propio; se revisan con Dilan
+  antes de habilitar la escritura sin internet si hay dudas de reglas de negocio.
