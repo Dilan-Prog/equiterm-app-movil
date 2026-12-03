@@ -62,3 +62,113 @@ qué pasa, dónde, y una posible solución. Estado: **Pendiente**, **En curso** 
     de cortarse, y que en 50 % los toques sigan teniendo un área mínima usable.
   - Probar en tablet y teléfono, en vertical y horizontal, en los extremos
     (50 % y 180 %).
+
+---
+
+## 3. Tema claro con un solo botón
+
+- **Estado:** Pendiente
+- **Dónde:** toda la app. Hoy se ve en tema oscuro.
+- **Qué se necesita:** poder pasar toda la app a un tema **claro** (por ejemplo, con
+  mucha luz o en exteriores) y regresar al oscuro con **un solo toque**, sin
+  entrar a varios menús.
+- **Lo que ya existe:** la app ya tiene tema claro y oscuro en **Perfil →
+  Apariencia** (Sistema / Claro / Oscuro), pero en teléfono **no se puede llegar a
+  Perfil** (ver anotación 4), así que en la práctica no se puede cambiar.
+- **Solución propuesta:**
+  - Botón de sol/luna en el encabezado de Inicio (teléfono) y en el menú lateral
+    (tablet) que cambie entre claro y oscuro al instante; se guarda en el
+    dispositivo (ya existe `equiterm.themeMode`).
+  - Transición suave entre temas (fundido corto) para que no parpadee.
+  - Mantener en Perfil → Apariencia la opción «Sistema» (seguir al teléfono).
+  - Revisar todas las pantallas en tema claro (contraste de textos, chips de
+    estado, logotipo en versión negra, barra de estado) e instalar
+    `expo-system-ui` para que el fondo de Android también cambie (el `prebuild`
+    avisa que falta).
+
+---
+
+## Hallazgos de la prueba en tablet (3 dic 2026)
+
+Recorrido con la app instalada (APK local) en la tablet JMS-L03, Android 15,
+usuario administrador, servidor de producción. Sin crear ni modificar datos.
+
+### 4. No se puede abrir Perfil ni Usuarios en teléfono — **grave**
+
+- **Estado:** Pendiente
+- **Qué pasa:** en Inicio, tocar el avatar «DG» no hace nada; la tarjeta
+  «Usuarios y roles» tampoco abre. Probado varias veces y con enlace directo
+  (`equiterm://perfil`). Las pestañas normales (Reportes, Agenda) sí funcionan.
+- **Impacto:** en teléfono no se puede **cerrar sesión**, cambiar el tema ni ver
+  Usuarios y roles.
+- **Causa probable:** `perfil` y `usuarios` son pestañas ocultas
+  (`href: null` en `app/(app)/(tabs)/_layout.tsx`) y `router.navigate('/perfil')`
+  no las abre con las pestañas JS de Expo Router de este SDK.
+- **Solución propuesta:** sacarlas de las pestañas y declararlas como pantallas
+  del Stack de `app/(app)/` (como «Más módulos»), o navegar con
+  `navigateToTab` del layout de pestañas; probar en teléfono y tablet.
+
+### 5. Contadores de los filtros de Reportes no cuadran
+
+- **Estado:** Pendiente
+- **Qué pasa:** Inicio dice «131 reportes», pero en Reportes el chip «Todos»
+  marca **20** y «Completado 0» aunque la lista muestra reportes «Firmado».
+- **Causa probable:** los contadores se calculan solo con la primera página
+  cargada (20) en vez del total del servidor.
+- **Solución propuesta:** que la API regrese los totales por estado y los chips
+  usen esos números.
+
+### 6. La hora se corta en la vista «Semana» de Agenda
+
+- **Estado:** Pendiente
+- **Qué pasa:** en Agenda → Semana, la hora se parte en tres renglones
+  («11:0 / 0 a. / m.»). En la vista «Lista» se ve bien.
+- **Solución propuesta:** dar más ancho a la columna de la hora o mostrarla en
+  dos renglones fijos («11:00» / «a.m.»), sin cortar números.
+
+### 7. «Más módulos»: monto principal sin etiqueta y estados sin color
+
+- **Estado:** Pendiente
+- **Qué pasa:**
+  - En Cuentas por Cobrar el monto grande de la tarjeta y del detalle es el
+    **saldo** (sale $0.00 en las pagadas), pero no dice «Saldo»; se confunde con
+    el total ($5,508.00).
+  - Todos los chips de estado son grises (Pagada, Pendiente, Parcial, Disponible,
+    Sobre pedido…), no se distinguen por color.
+  - El vencimiento se muestra con hora («31 dic 2026, 12:00 a.m.») aunque es solo
+    fecha.
+- **Solución propuesta:** etiqueta opcional del monto en la configuración del
+  módulo (`amount_label`, p. ej. «Saldo»), tono por estado
+  (`status_tones`: verde, ámbar, rojo, gris) y tipo `date` para las fechas sin
+  hora. Revisar los 47 módulos con esos tres puntos.
+
+### 8. Detalles menores
+
+- **Estado:** Pendiente
+- Al hacer scroll en Inicio, el contenido pasa por debajo de la barra de estado
+  (hora, señal, batería) y se encima el texto; poner fondo a la zona de la barra
+  de estado.
+- El PDF compartido se llama `report-131.pdf`; mejor el folio:
+  `RPT-2026-0131.pdf`.
+- En el teclado de la tablet, tocar «Atrás» en Inicio cierra la app sin aviso.
+- Lectores de pantalla: las filas de «Más módulos» se anuncian con comas de más
+  («, Analíticas, ») porque los íconos no tienen etiqueta.
+
+### Probado y funcionando
+
+- Logotipo nuevo en login, ícono de la app y spinner de entrar/salir.
+- Inicio: saludo, tarjetas y resumen del día; jalar para actualizar.
+- Reportes: lista, filtros, detalle y **Compartir PDF** (genera el PDF y abre el
+  menú de compartir).
+- Agenda: vistas Lista y Semana, «Cómo llegar» y «Crear reporte» visibles.
+- Más módulos: índice por grupos, buscador de módulos, lista con total de
+  registros, búsqueda dentro del módulo (incluye cliente relacionado), detalle
+  con campos, montos, fechas, sí/no, textos largos y registros relacionados.
+- Sin errores de la app en el log de Android.
+
+### Falta probar (necesita tu visto bueno o datos de prueba)
+
+- Crear reporte y programar servicio (escriben en **producción**).
+- Modo sin internet y Bandeja de salida.
+- Cerrar sesión desde Perfil (bloqueado por la anotación 4).
+- Tema claro (bloqueado por la anotación 4).
