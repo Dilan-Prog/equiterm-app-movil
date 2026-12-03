@@ -166,9 +166,88 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
   con campos, montos, fechas, sí/no, textos largos y registros relacionados.
 - Sin errores de la app en el log de Android.
 
-### Falta probar (necesita tu visto bueno o datos de prueba)
+### 9. «Ver PDF» no abre en Android — **grave**
 
-- Crear reporte y programar servicio (escriben en **producción**).
-- Modo sin internet y Bandeja de salida.
-- Cerrar sesión desde Perfil (bloqueado por la anotación 4).
-- Tema claro (bloqueado por la anotación 4).
+- **Estado:** Pendiente
+- **Qué pasa:** al tocar «Ver PDF» en el detalle de un reporte (con o sin
+  internet) o «Ver PDF» en un reporte pendiente de la Bandeja, la pantalla se
+  queda con el spinner girando para siempre. «Compartir PDF» sí funciona.
+- **Causa:** `app/(app)/pdf.tsx` muestra el PDF dentro de un `WebView`; en
+  iOS funciona, pero el WebView de Android **no sabe mostrar PDFs**.
+- **Solución propuesta:** en Android abrir el PDF con el visor del sistema
+  (intent `ACTION_VIEW` con `expo-intent-launcher` y una URI de contenido) o
+  dibujarlo con un visor (p. ej. pdf.js dentro del WebView); dejar un botón
+  «Abrir con…» y un aviso si no hay app de PDF. Mantener el WebView en iOS.
+
+### 10. Perfil tampoco abre en tablet (menú lateral)
+
+- **Estado:** Pendiente — es parte de la anotación 4.
+- **Qué pasa:** en horizontal (menú lateral), tocar el usuario «DG» abajo del
+  menú no abre Perfil. Ni en teléfono ni en tablet se puede llegar a Perfil, así
+  que **no hay forma de cerrar sesión** ni de cambiar el tema.
+
+### 11. Menú lateral cortado en horizontal
+
+- **Estado:** Pendiente
+- **Qué pasa:** con la tablet en horizontal, «Más módulos» y «Usuarios y roles»
+  quedan tapados por la fila «Conectado · equitermindustries.com.mx» y el
+  usuario; el menú no hace scroll.
+- **Solución propuesta:** que la lista del menú haga scroll y que el estado de
+  conexión y el usuario queden fijos abajo sin encimarse.
+
+### 12. El selector de cliente se esconde detrás del teclado
+
+- **Estado:** Pendiente — mismo origen que la anotación 1.
+- **Qué pasa:** en «Programar servicio» → Cliente, al escribir en «Buscar
+  cliente» la hoja con los resultados baja y queda **detrás del teclado**; hay
+  que cerrar el teclado para ver y elegir el cliente.
+- **Solución propuesta:** la misma de la anotación 1 (subir con animación
+  ease-in-out) aplicada también a las hojas inferiores (bottom sheets).
+
+### 13. «Crear reporte» desde la Agenda no trae el cliente
+
+- **Estado:** Pendiente
+- **Qué pasa:** en un servicio programado (Empresa 1), «Crear reporte» abre el
+  asistente en el paso Cliente vacío; hay que buscar el cliente otra vez.
+- **Solución propuesta:** pasar el servicio al asistente y llenar cliente,
+  dirección, tipo de servicio y técnico; ligar el reporte al servicio.
+
+### 14. Textos a corregir
+
+- **Estado:** Pendiente
+- En el detalle del reporte hay una sección **«Created by»** en inglés →
+  «Creado por».
+- En «Programar servicio» dice «Se guardará en el teléfono y se enviará cuando
+  el servidor permita programar servicios desde la app», pero el servidor **ya**
+  lo permite (el servicio se envió al momento) → «Se enviará al servidor; si no
+  hay internet, se guarda en el teléfono».
+- Al cerrar «Nuevo reporte» sin haber capturado nada pregunta «¿Descartar este
+  reporte?»; si está vacío debería cerrarse directo.
+
+### Probado y funcionando (segunda vuelta)
+
+- **Programar servicio** (cliente del catálogo, tipo, fecha, hora, técnico,
+  dirección automática, notas): se envió al instante y aparece en Agenda →
+  Semana el viernes 4 a las 9:00 a.m.
+- **Reporte sin internet** (modo avión): banner «Sin conexión», asistente de 5
+  pasos completo, foto con la cámara (pide permiso), firma con el dedo,
+  «Guardar reporte» → queda **Pendiente** en la Bandeja.
+- **Envío automático al reconectar:** al quitar el modo avión se envió solo
+  (283 KB con 1 foto) y apareció como **RPT-2026-0132** con foto y firma.
+- Tablet en horizontal: cambia al diseño con menú lateral.
+
+### Registros de prueba creados en producción (borrar desde el panel)
+
+- Servicio técnico: **Empresa 1**, viernes 4 dic 2026, 9:00 a.m., Revisión
+  general, técnico Arturo Perez Velasco, notas «PRUEBA APP MOVIL - borrar».
+- Reporte **RPT-2026-0132**: cliente «Empresa 1hTlaquiltenango, Morelos»,
+  equipo Caldera «PRUEBAyAPP-MOVIL», hallazgos «PRUEBA APP MOVIL sin internet -
+  borrar». (Las letras «h» y «y» de más se colaron porque el teclado tapaba los
+  campos al capturar por comando; ver anotación 1.)
+
+### No se pudo probar
+
+- Cerrar sesión, tema claro y Usuarios y roles (bloqueados por las anotaciones
+  4 y 10).
+- «Cómo llegar» (abre la app de mapas) y «Elegir de la galería».
+
