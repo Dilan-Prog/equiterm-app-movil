@@ -150,7 +150,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
   de estado.
 - El PDF compartido se llama `report-131.pdf`; mejor el folio:
   `RPT-2026-0131.pdf`.
-- En el teclado de la tablet, tocar «Atrás» en Inicio cierra la app sin aviso.
+- Tocar el botón «Atrás» de Android en Inicio cierra la app sin aviso.
 - Lectores de pantalla: las filas de «Más módulos» se anuncian con comas de más
   («, Analíticas, ») porque los íconos no tienen etiqueta.
 
