@@ -256,7 +256,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ## 15. Plan: todos los módulos completos en la app y funcionando sin internet
 
-- **Estado:** Pendiente. Plan ajustado con las reglas de la bóveda (3 dic 2026); faltan por confirmar los 4 puntos de «Diferencias».
+- **Estado:** Pendiente. Plan ajustado con las reglas de la bóveda (3 dic 2026); diferencias confirmadas con Dilan.
 - **Qué se necesita:** que los ~60 módulos del panel web se puedan **usar** desde
   la app (consultar, dar de alta, editar y, donde aplique, eliminar o cambiar de
   estado), no solo consultar, y que la mayoría funcionen **sin internet**.
@@ -348,32 +348,37 @@ Leyenda:
 | Envíos | 🔄 alta y cambio de estatus (solo hacia adelante) | Borrar | Al marcar `entregado`, la tienda manda correo al cliente |
 | Paqueterías | ✅ alta y edición | Borrar | — |
 | Órdenes (tienda) | 🔄 cambio de estatus (rechaza si cambió) | — | Dispara correos al cliente |
-| Cuentas por Cobrar y por Pagar | 🔄 alta manual y edición | Generar desde pedido u OC, cancelar, borrar | — |
-| Pagos | 🔄 registrar pago `pendiente` con comprobante | Aplicar a documentos, conciliar, cancelar, borrar | Un pago no se edita: se cancela y se registra otro |
+| Cuentas por Cobrar y por Pagar | 🔄 alta manual, edición, generar desde pedido u OC, cancelar, borrar | — | Decisión de Dilan: todo sin internet |
+| Pagos | 🔄 registrar con comprobante, aplicar a documentos, conciliar, cancelar, borrar | — | Conflicto visible si el saldo cambió. Un pago no se edita: se cancela y se registra otro |
 | Automatizaciones | — | Encender o apagar, ver ejecuciones | Activar manda correos y WhatsApp reales |
 | Auditoría | — | Lectura | **No guardarla en el teléfono** (datos personales) |
 | Tienda y sitio web | — | Productos, marcas, reglas de envío y menús completos; categorías y colecciones sin editor de bloques; páginas de servicio (información, galería, reseñas) | Editores en vivo y de bloques solo en el panel web |
 | Métodos de pago | — | Solo lectura, o edición con confirmación | Datos bancarios y Mercado Pago en vivo |
 | Marketing externo | — | Consulta; reintentar una conversión con confirmación | Enviar campañas solo en el panel web |
+| Configuración sensible | — | Las cinco completas, solo administradores | Secretos ocultos; DevOps con confirmación y respaldo |
 | WhatsApp | — | Estado de la sesión, reconectar, probar conexión | El QR no se puede escanear con el mismo teléfono |
 
 **No existen en el panel:** Blog y SEO global (solo tablas sin pantalla). No se
 construyen.
 
-### Diferencias con lo que decidiste (para confirmar contigo)
+### Decisiones finales de Dilan sobre las diferencias (3 dic 2026)
 
-1. **Finanzas** (dijiste «completo sin internet»):
-   - Sí: alta y edición de CxC/CxP sin internet, y registrar pagos sin internet.
-   - Con internet: **aplicar un pago a facturas, conciliar y cancelar**, porque mueven saldos que pueden cambiar mientras tanto.
-2. **Automatizaciones** (dijiste «completo sin internet»): el editor de flujos es un lienzo visual que no cabe bien en el teléfono, y activar un flujo manda correos y WhatsApp reales. Propuesta: en la app, consultar y encender o apagar, con internet.
-3. **Configuración sensible** (dijiste «completos con internet, solo administradores»):
-   - Hoy la API móvil **prohíbe a propósito** Credenciales, Configuración, Configuración ERP y SEO.
-   - **DevOps** es una consola SQL contra producción: la bóveda recomienda **nunca** exponerla en la app.
-   - Propuesta: Configuración ERP sí (los catálogos de tipos de servicio y de reporte también se guardan sin internet); Configuración e Integraciones en solo lectura con secretos ocultos; Credenciales y DevOps fuera de la app.
-4. **Usuarios y Roles:** antes de permitir editarlos hay que corregir tres fallas del backend:
-   - **R-01:** cualquiera con permiso de usuarios puede hacerse administrador.
-   - **R-08:** la caché de permisos no se limpia al cambiar el rol.
-   - **W-01:** los tokens de la app no caducan ni se revocan al cambiar contraseña o rol.
+1. **Finanzas: todo sin internet.**
+   - También aplicar pagos a facturas, conciliar, cancelar y generar CxC/CxP desde pedido u OC se guardan en la Bandeja.
+   - Al sincronizar, el servidor revalida saldo, estado y moneda con `FinanceService`.
+   - Si algo ya no cuadra (por ejemplo, la factura ya se pagó desde el panel), la operación no se aplica y la app muestra el conflicto con los saldos actuales para decidir.
+2. **Automatizaciones: consultar y encender.** Se ven los flujos, las ejecuciones y la bitácora, y se encienden o apagan con internet. El editor se queda en el panel web.
+3. **Configuración sensible: las cinco completas, con internet y solo para administradores** (Credenciales, Configuración e Integraciones, Configuración ERP, SEO y DevOps). Candados que se mantienen:
+   - Se quitan de la lista prohibida de la API móvil solo para el rol administrador.
+   - Los secretos nunca se devuelven: solo se ve si hay valor y se pueden reemplazar.
+   - **DevOps** conserva las protecciones del panel:
+     - una sola sentencia;
+     - confirmación explícita y respaldo automático antes de cualquier escritura;
+     - tope de 500 filas;
+     - todo queda en bitácora.
+   - La app además pide confirmar la sentencia con un diálogo que la muestra completa.
+   - SEO global no tiene pantalla en el panel: se construye solo si existe algo que editar.
+4. **Usuarios y Roles:** en la fase 3 se corrigen R-01, R-08 y W-01 en el backend y después se abre la edición en la app.
 
 ### Lo que el backend necesita antes de abrir escrituras (va en la fase 0)
 
