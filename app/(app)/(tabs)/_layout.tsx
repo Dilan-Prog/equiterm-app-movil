@@ -12,8 +12,12 @@ const TAB_ROUTES = ['index', 'reportes', 'agenda', 'bandeja'] as const;
 
 /**
  * Pestañas. Teléfono: barra inferior personalizada (O·01). Tablet: sin barra
- * (el menú lateral vive en app/(app)/_layout.tsx). `perfil` y `usuarios` son
- * pestañas ocultas para conservar la barra/menú.
+ * (el menú lateral vive en app/(app)/_layout.tsx).
+ *
+ * No declarar aquí pestañas ocultas (`href: null`): en las pestañas JS de
+ * Expo Router SDK 58 una pestaña oculta que recibe el foco se redirige de
+ * inmediato a la pestaña inicial (useVisibleTabsWithRedirect), así que nunca
+ * se abre. Perfil y Usuarios viven en el Stack de app/(app)/_layout.tsx.
  */
 export default function TabsLayout() {
   const { isTablet } = useResponsive();
@@ -53,8 +57,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="reportes" />
       <Tabs.Screen name="agenda" />
       <Tabs.Screen name="bandeja" />
-      <Tabs.Screen name="perfil" options={{ href: null }} />
-      <Tabs.Screen name="usuarios" options={{ href: null }} />
     </Tabs>
   );
 }

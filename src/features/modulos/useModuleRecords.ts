@@ -36,7 +36,7 @@ export interface ModuleRecordsState {
  * caché de la primera página, deslizar para actualizar y scroll infinito.
  * Mismo comportamiento que `useReportList`.
  */
-export function useModuleRecords(moduleKey: string): ModuleRecordsState {
+export function useModuleRecords(moduleKey: string, enabled = true): ModuleRecordsState {
   const online = useOnline();
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
@@ -66,7 +66,7 @@ export function useModuleRecords(moduleKey: string): ModuleRecordsState {
 
   const loadFirstPage = useCallback(
     async (mode: 'initial' | 'refresh') => {
-      if (!moduleKey) return;
+      if (!moduleKey || !enabled) return;
       const id = ++reqId.current;
       const key = cacheKeys.moduleRecords(moduleKey, search);
       setError(null);
@@ -128,7 +128,7 @@ export function useModuleRecords(moduleKey: string): ModuleRecordsState {
         }
       }
     },
-    [moduleKey, search],
+    [moduleKey, search, enabled],
   );
 
   useEffect(() => {

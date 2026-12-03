@@ -1,5 +1,5 @@
 import { Stack, router, usePathname } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useAuth } from '../../src/context/AuthContext';
 import { useModules } from '../../src/features/modulos/useModules';
@@ -23,20 +23,37 @@ export default function AppLayout() {
       <Stack.Screen name="modulos/[key]/index" />
       <Stack.Screen name="modulos/[key]/[id]" />
       <Stack.Screen name="pdf" />
+      {/* Perfil y Usuarios: pantallas del Stack (no pestañas ocultas; ver (tabs)/_layout.tsx). */}
+      <Stack.Screen name="perfil" />
+      <Stack.Screen name="usuarios" />
       <Stack.Screen name="reporte-nuevo" options={{ gestureEnabled: false }} />
       <Stack.Screen name="servicio-nuevo" options={{ presentation: isTablet ? 'transparentModal' : 'card' }} />
     </Stack>
   );
   if (!isTablet) return stack;
+  return <TabletShell stack={stack} />;
+}
+
+/**
+ * Tablet: menú lateral + Stack. El alto del menú se fija al alto medido de la
+ * fila para que su lista haga scroll y el estado de conexión y el usuario queden
+ * fijos abajo sin encimarse (anotación 11, tablet en horizontal).
+ */
+function TabletShell({ stack }: { stack: React.ReactNode }) {
+  const { colors } = useTheme();
+  const [h, setH] = useState(0);
   return (
-    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}>
-      <TabletSideMenu />
+    <View
+      style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}
+      onLayout={(e) => setH(Math.round(e.nativeEvent.layout.height))}
+    >
+      <TabletSideMenu height={h} />
       <View style={{ flex: 1 }}>{stack}</View>
     </View>
   );
 }
 
-function TabletSideMenu() {
+function TabletSideMenu({ height }: { height: number }) {
   const { user } = useAuth();
   const { pendingCount } = useOutbox();
   const online = useOnline();
@@ -67,6 +84,7 @@ function TabletSideMenu() {
       userActive={active === 'perfil'}
       onUserPress={() => go('perfil')}
       connection={{ online, server: getServerUrl() }}
+      style={height ? { height, maxHeight: height, overflow: 'hidden' } : { overflow: 'hidden' }}
     />
   );
 }

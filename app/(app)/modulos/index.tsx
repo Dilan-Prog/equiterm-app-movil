@@ -9,7 +9,7 @@ import { useResponsive } from '../../../src/hooks/useResponsive';
 import { useTheme } from '../../../src/theme';
 import { EmptyState, Header, ListRow, Screen, SearchBar, Skeleton, Text } from '../../../src/ui';
 
-/** «Más módulos»: catálogo de módulos de solo lectura que el rol puede consultar, agrupados. */
+/** «Más módulos»: catálogo de módulos que el rol puede consultar (y capturar, según el esquema), agrupados. */
 export default function ModulosScreen() {
   const { isTablet } = useResponsive();
   const { colors } = useTheme();
@@ -100,7 +100,7 @@ export default function ModulosScreen() {
 
   return (
     <Screen
-      header={isTablet ? undefined : <Header variant="compact" title="Más módulos" subtitle="Solo consulta" onBack={back} />}
+      header={isTablet ? undefined : <Header variant="compact" title="Más módulos" subtitle="Consulta y captura" onBack={back} />}
       maxWidth={isTablet ? 760 : undefined}
       refreshControl={
         <RefreshControl refreshing={mods.refreshing} onRefresh={mods.refresh} tintColor={colors.brand} colors={[colors.brand]} />
@@ -114,7 +114,7 @@ export default function ModulosScreen() {
               Más módulos
             </Text>
             <Text size={14} color="muted">
-              Consulta de solo lectura de los demás módulos del panel.
+              Consulta y captura de los demás módulos del panel, también sin internet.
             </Text>
           </View>
         ) : null}

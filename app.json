@@ -58,6 +58,13 @@
           "resizeMode": "contain",
           "backgroundColor": "#141516"
         }
+      ],
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true,
+          "enableFTS": false
+        }
       ]
     ],
     "extra": {

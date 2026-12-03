@@ -114,9 +114,18 @@ export function emptyDraft(): ReportDraft {
 
 /** ¿El usuario ya capturó algo? (para confirmar al cerrar y para reanudar). */
 export function isDraftDirty(d: ReportDraft): boolean {
-  const e = emptyDraft();
-  const strip = (x: ReportDraft) => JSON.stringify({ ...x, step: 0, createdAt: 0, updatedAt: 0, cliente: { ...x.cliente, mode: 'list' } });
-  return strip(d) !== strip(e);
+  return draftsDiffer(d, emptyDraft());
+}
+
+/** Compara dos borradores ignorando paso, fechas, el modo del cliente y llaves vacías (`undefined`). */
+export function draftsDiffer(a: ReportDraft, b: ReportDraft): boolean {
+  const strip = (x: ReportDraft) =>
+    JSON.stringify(
+      { ...x, step: 0, createdAt: 0, updatedAt: 0, cliente: { ...x.cliente, mode: 'list' } },
+      // Orden de llaves estable: un borrador leído de AsyncStorage puede traerlas en otro orden.
+      (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([p], [q]) => p.localeCompare(q))) : v),
+    );
+  return strip(a) !== strip(b);
 }
 
 export type StepErrors = Record<string, string | undefined>;

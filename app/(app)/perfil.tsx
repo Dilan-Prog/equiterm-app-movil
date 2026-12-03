@@ -1,22 +1,25 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { useAuth } from '../../../src/context/AuthContext';
-import { useOutbox } from '../../../src/context/OutboxContext';
-import { useModules } from '../../../src/features/modulos/useModules';
-import { getOfficialPdfsUsage } from '../../../src/features/pdf/officialPdf';
-import { SectionLabel, SettingRow, SettingsCard, appVersion, formatMb, formatSync, useLastSync } from '../../../src/features/perfil/components';
-import { useOnline } from '../../../src/hooks/useOnline';
-import { useResponsive } from '../../../src/hooks/useResponsive';
-import { cacheKeys, clearCache, setCache } from '../../../src/lib/cache';
-import { getServerUrl } from '../../../src/lib/config';
-import { useTheme, type ThemeMode } from '../../../src/theme';
-import { Avatar, Button, ConfirmDialog, Header, Screen, SegmentedControl, StatusChip, Text, roleTone, useToast } from '../../../src/ui';
+import { useAuth } from '../../src/context/AuthContext';
+import { useOutbox } from '../../src/context/OutboxContext';
+import { useModules } from '../../src/features/modulos/useModules';
+import { getOfficialPdfsUsage } from '../../src/features/pdf/officialPdf';
+import { ThemeModeSelector, ThemeToggleButton, UiScaleControl } from '../../src/features/perfil/Appearance';
+import { SectionLabel, SettingRow, SettingsCard, appVersion, formatMb, formatSync, useLastSync } from '../../src/features/perfil/components';
+import { useOnline } from '../../src/hooks/useOnline';
+import { useResponsive } from '../../src/hooks/useResponsive';
+import { cacheKeys, clearCache, setCache } from '../../src/lib/cache';
+import { getServerUrl } from '../../src/lib/config';
+import { useTheme } from '../../src/theme';
+import { Avatar, Button, ConfirmDialog, Header, Screen, StatusChip, Text, roleTone, useToast } from '../../src/ui';
+
+const goBack = () => (router.canGoBack() ? router.back() : router.navigate('/'));
 
 /** Perfil (1q / 3l): datos del usuario, conexión, apariencia, datos sin conexión, versión y cerrar sesión. */
 export default function PerfilScreen() {
   const { user, logout } = useAuth();
-  const { mode, setMode, colors, cardShadow } = useTheme();
+  const { colors, cardShadow, s: sc, space, typography } = useTheme();
   const { pendingCount } = useOutbox();
   const { isTablet } = useResponsive();
   const online = useOnline();
@@ -50,10 +53,10 @@ export default function PerfilScreen() {
   };
 
   return (
-    <Screen header={isTablet ? undefined : <Header title="Perfil" />} maxWidth={isTablet ? 684 : 760}>
-      <View style={{ gap: 16 }}>
+    <Screen header={isTablet ? undefined : <Header variant="compact" title="Perfil" onBack={goBack} right={<ThemeToggleButton />} />} maxWidth={isTablet ? 684 : 760}>
+      <View style={{ gap: space[4] }}>
         {isTablet ? (
-          <Text variant="title1" accessibilityRole="header" style={{ marginBottom: 4 }}>
+          <Text variant="title1" accessibilityRole="header" style={[typography.title1, { marginBottom: sc(4) }]}>
             Perfil
           </Text>
         ) : null}
@@ -63,22 +66,22 @@ export default function PerfilScreen() {
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 16,
-            padding: 18,
-            borderRadius: 12,
+            gap: space[4],
+            padding: sc(18),
+            borderRadius: sc(12),
             backgroundColor: colors.card,
             borderWidth: 1,
             borderColor: colors.line,
             boxShadow: cardShadow,
           }}
         >
-          <Avatar name={user?.name} size={64} color={colors.brand} />
-          <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
-            <Text variant="title1" numberOfLines={2}>
+          <Avatar name={user?.name} size={sc(64)} color={colors.brand} />
+          <View style={{ flex: 1, gap: sc(4), minWidth: 0 }}>
+            <Text variant="title1" style={typography.title1} numberOfLines={2}>
               {user?.name ?? 'Usuario'}
             </Text>
             {user?.email ? (
-              <Text variant="small" color="muted" numberOfLines={1}>
+              <Text variant="small" color="muted" style={typography.small} numberOfLines={1}>
                 {user.email}
               </Text>
             ) : null}
@@ -140,20 +143,20 @@ export default function PerfilScreen() {
           </>
         ) : null}
 
+        {/* Apariencia: tema y tamaño de la app (anotaciones 2 y 3) */}
+        <SectionLabel>Apariencia</SectionLabel>
+        <SettingsCard>
+          <SettingRow icon="dark_mode" title="Tema" subtitle="Claro, oscuro o según el sistema del teléfono">
+            <ThemeModeSelector />
+          </SettingRow>
+          <SettingRow icon="format_size" title="Tamaño de la app" subtitle="Letras, espacios, íconos y botones. Se guarda en este dispositivo." divider={false}>
+            <UiScaleControl />
+          </SettingRow>
+        </SettingsCard>
+
         {/* Preferencias y aplicación */}
         <SectionLabel>Preferencias y aplicación</SectionLabel>
         <SettingsCard>
-          <SettingRow icon="dark_mode" title="Apariencia" subtitle="Tema de la app">
-            <SegmentedControl<ThemeMode>
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: 'system', label: 'Sistema', icon: 'brightness_auto' },
-                { value: 'light', label: 'Claro', icon: 'light_mode' },
-                { value: 'dark', label: 'Oscuro', icon: 'dark_mode' },
-              ]}
-            />
-          </SettingRow>
           <SettingRow
             icon="cloud_download"
             title="Datos sin conexión"
@@ -167,7 +170,7 @@ export default function PerfilScreen() {
           <SettingRow icon="info" title="Versión de la app" value={appVersion()} divider={false} />
         </SettingsCard>
 
-        <Button title="Cerrar sesión" icon="logout" variant="dangerSoft" onPress={() => setConfirmLogout(true)} style={{ marginTop: 4 }} />
+        <Button title="Cerrar sesión" icon="logout" variant="dangerSoft" onPress={() => setConfirmLogout(true)} style={{ marginTop: sc(4) }} />
       </View>
 
       <ConfirmDialog
@@ -192,7 +195,9 @@ export default function PerfilScreen() {
         loading={busy}
         onCancel={() => setConfirmLogout(false)}
         onConfirm={async () => {
+          // Cerrar el diálogo (Modal) primero: si sigue abierto tapa el spinner «Cerrando sesión…».
           setBusy(true);
+          setConfirmLogout(false);
           try {
             await logout();
           } finally {

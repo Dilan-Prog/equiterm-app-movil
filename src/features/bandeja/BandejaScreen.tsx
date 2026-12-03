@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useOutbox as useOutboxContext } from '../../context/OutboxContext';
@@ -8,7 +9,10 @@ import { useTheme } from '../../theme';
 import { Button, ConfirmDialog, EmptyState, Header, OutboxItem, SectionLoader, useToast } from '../../ui';
 import { canGenerateLocalPdf } from '../pdf/localPdf';
 import { useLocalReportPdf } from '../pdf/useLocalReportPdf';
-import { entryIcon, entrySubtitle, entryTitle, uiStatus } from './format';
+import { discardModuleWrite, keepMineModuleWrite } from '../../lib/moduleWrites';
+import { syncModule } from '../../lib/moduleSync';
+import { ConflictDialog } from './ConflictDialog';
+import { canRetry, entryIcon, entrySubtitle, entryTitle, uiStatus } from './format';
 import { OutboxDetailDialog } from './OutboxDetailDialog';
 import { OutboxSummaryCard } from './OutboxSummaryCard';
 
@@ -23,6 +27,7 @@ export function BandejaScreen() {
   const [sendingAll, setSendingAll] = useState(false);
   const [detail, setDetail] = useState<OutboxEntry | null>(null);
   const [toDelete, setToDelete] = useState<OutboxEntry | null>(null);
+  const [conflict, setConflict] = useState<OutboxEntry | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const localPdf = useLocalReportPdf();
 
@@ -41,10 +46,18 @@ export function BandejaScreen() {
       // Leer el estado actual (no el del render anterior al envío).
       const failed = getOutboxSnapshot().items.filter((i) => i.status === 'error' && (!single || i.id === single));
       const notAccepted = failed.length > 0 && failed.every((i) => i.lastError === OUTBOX_MSG.notAccepted);
+      const fromModules = failed.length > 0 && failed.every((i) => !!i.module);
+      const definitive = failed.find((i) => i.module && !i.autoRetry);
       toast.show({
         kind: 'error',
-        title: 'No se pudo enviar el reporte',
-        message: notAccepted ? OUTBOX_MSG.notAccepted : 'Revisa tu conexión e inténtalo de nuevo.',
+        title: fromModules ? 'No se pudo enviar' : 'No se pudo enviar el reporte',
+        message: notAccepted
+          ? OUTBOX_MSG.notAccepted
+          : definitive
+            ? definitive.module?.conflict
+              ? 'El registro cambió en el servidor. Abre el elemento para resolverlo.'
+              : definitive.lastError || 'Revisa el elemento en la Bandeja.'
+            : 'Revisa tu conexión e inténtalo de nuevo.',
       });
     } else if (r.sent > 0) {
       toast.show({ kind: 'success', title: r.sent === 1 ? 'Enviado al servidor' : `${r.sent} elementos enviados` });
@@ -73,6 +86,33 @@ export function BandejaScreen() {
       return;
     }
     report(await ob.retry(e.id), e.id);
+  };
+
+  const applyServerVersion = async (e: OutboxEntry) => {
+    setConflict(null);
+    await discardModuleWrite(e.id);
+    if (e.module) void syncModule(e.module.module);
+    toast.show({ kind: 'info', title: 'Se usó la versión del servidor', message: 'Tu cambio se descartó.' });
+  };
+
+  const keepMine = async (e: OutboxEntry) => {
+    setConflict(null);
+    await keepMineModuleWrite(e.id);
+    toast.show({
+      kind: 'info',
+      title: 'Se enviará tu versión',
+      message: online === false ? 'Se enviará automáticamente al reconectar.' : undefined,
+    });
+  };
+
+  /** 422 de un alta/edición: abrir el formulario con los datos y errores para corregir y reenviar. */
+  const editResend = (e: OutboxEntry) => {
+    const m = e.module;
+    if (!m) return;
+    setDetail(null);
+    if (m.op === 'create') router.push({ pathname: '/modulos/[key]/nuevo', params: { key: m.module, label: m.moduleLabel ?? '', outbox: e.id } });
+    else if (m.op === 'update' && m.recordId)
+      router.push({ pathname: '/modulos/[key]/[id]/editar', params: { key: m.module, id: m.recordId, label: m.moduleLabel ?? '', outbox: e.id } });
   };
 
   const confirmDelete = async () => {
@@ -104,7 +144,7 @@ export function BandejaScreen() {
         <EmptyState
           icon="outbox"
           title="No hay nada por enviar"
-          text="Cuando guardes un reporte, aparecerá aquí hasta que se envíe al servidor, aunque no tengas internet."
+          text="Cuando guardes un reporte o un cambio en un módulo, aparecerá aquí hasta que se envíe al servidor, aunque no tengas internet."
         />
       ) : (
         <FlatList
@@ -125,7 +165,7 @@ export function BandejaScreen() {
               progress={item.progress}
               errorMessage={item.lastError}
               icon={entryIcon(item)}
-              onRetry={item.status === 'error' ? () => void retry(item) : undefined}
+              onRetry={canRetry(item) ? () => void retry(item) : undefined}
               action={
                 canGenerateLocalPdf(item)
                   ? {
@@ -161,17 +201,32 @@ export function BandejaScreen() {
             if (!ok) setDetail(null);
           });
         }}
+        onResolveConflict={(e) => {
+          setDetail(null);
+          setConflict(e);
+        }}
+        onEditResend={editResend}
         onDelete={(e) => {
           setDetail(null);
           if (e.status === 'sent') void ob.remove(e.id);
           else setToDelete(e);
         }}
       />
+      <ConflictDialog
+        entry={conflict ? (ob.items.find((i) => i.id === conflict.id) ?? null) : null}
+        onClose={() => setConflict(null)}
+        onUseServer={(e) => void applyServerVersion(e)}
+        onKeepMine={(e) => void keepMine(e)}
+      />
       <ConfirmDialog
         visible={!!toDelete}
         icon="delete"
         title="¿Eliminar de la bandeja?"
-        message="Este elemento aún no se ha enviado. Si lo eliminas se perderán sus datos, fotos y firma, y no se podrá recuperar."
+        message={
+          toDelete?.module
+            ? 'Este cambio aún no se ha enviado. Si lo eliminas se descarta (el registro vuelve a como está en el servidor) y no se podrá recuperar.'
+            : 'Este elemento aún no se ha enviado. Si lo eliminas se perderán sus datos, fotos y firma, y no se podrá recuperar.'
+        }
         confirmLabel="Eliminar"
         cancelLabel="Cancelar"
         onCancel={() => setToDelete(null)}

@@ -1,6 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
+import { initModuleSync } from '../lib/moduleSync';
+// Registra el manejador de escrituras de módulos en la Bandeja antes del primer envío.
+import '../lib/moduleWrites';
 import { flushOutbox, listOutbox, subscribe, type OutboxItem } from '../lib/outbox';
+
+initModuleSync();
 
 interface OutboxContextValue {
   items: OutboxItem[];

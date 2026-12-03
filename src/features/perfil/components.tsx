@@ -3,13 +3,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { cacheKeys, getCache } from '../../lib/cache';
 import { toYmd } from '../../lib/format';
-import { useTheme } from '../../theme';
+import { fontFamily, useTheme } from '../../theme';
 import { Icon, Text, type IconName } from '../../ui';
 
 /** Título de sección 13/600 muted ("Conexión", "Preferencias y aplicación"). */
 export function SectionLabel({ children }: { children: string }) {
+  const { typography, s } = useTheme();
   return (
-    <Text variant="caption" weight="semibold" color="muted" accessibilityRole="header" style={{ marginTop: 4, marginBottom: -4, paddingHorizontal: 4 }}>
+    <Text variant="caption" weight="semibold" color="muted" accessibilityRole="header" style={[typography.caption, { fontFamily: fontFamily.semibold, marginTop: s(4), marginBottom: -s(4), paddingHorizontal: s(4) }]}>
       {children}
     </Text>
   );
@@ -17,8 +18,8 @@ export function SectionLabel({ children }: { children: string }) {
 
 /** Tarjeta de grupo de ajustes. */
 export function SettingsCard({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
-  const { colors } = useTheme();
-  return <View style={[{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 12, overflow: 'hidden' }, style]}>{children}</View>;
+  const { colors, radius } = useTheme();
+  return <View style={[{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, overflow: 'hidden' }, style]}>{children}</View>;
 }
 
 export interface SettingRowProps {
@@ -38,7 +39,7 @@ export interface SettingRowProps {
 
 /** Renglón de ajustes (M·06 con subtítulo): ícono 22 + título/sub + valor + chevron. Alto mín. 60. */
 export function SettingRow({ icon, title, subtitle, value, onPress, chevron, divider = true, children, accessibilityLabel }: SettingRowProps) {
-  const { colors } = useTheme();
+  const { colors, s, fs, typography } = useTheme();
   return (
     <View style={divider ? { borderBottomWidth: 1, borderBottomColor: colors.line } : null}>
       <Pressable
@@ -47,36 +48,36 @@ export function SettingRow({ icon, title, subtitle, value, onPress, chevron, div
         accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={accessibilityLabel}
         style={({ pressed }) => ({
-          minHeight: 60,
-          paddingHorizontal: 16,
-          paddingVertical: 10,
+          minHeight: s(60),
+          paddingHorizontal: s(16),
+          paddingVertical: s(10),
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 12,
+          gap: s(12),
           backgroundColor: pressed ? colors.soft : 'transparent',
         })}
       >
-        <Icon name={icon} size={22} color={colors.muted} />
+        <Icon name={icon} size={s(22)} color={colors.muted} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text variant="bodySm" numberOfLines={1}>
+          <Text variant="bodySm" style={typography.bodySm} numberOfLines={2}>
             {title}
           </Text>
           {subtitle ? (
-            <Text variant="caption" color="muted" numberOfLines={2}>
+            <Text variant="caption" color="muted" style={typography.caption} numberOfLines={3}>
               {subtitle}
             </Text>
           ) : null}
         </View>
         {typeof value === 'string' || typeof value === 'number' ? (
-          <Text size={15} weight="medium" align="right" style={{ flexShrink: 1 }} numberOfLines={1}>
+          <Text size={fs(15)} weight="medium" align="right" style={{ flexShrink: 1 }} numberOfLines={1}>
             {String(value)}
           </Text>
         ) : (
           value
         )}
-        {chevron ? <Icon name="chevron_right" size={20} color={colors.muted} /> : null}
+        {chevron ? <Icon name="chevron_right" size={s(20)} color={colors.muted} /> : null}
       </Pressable>
-      {children ? <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>{children}</View> : null}
+      {children ? <View style={{ paddingHorizontal: s(16), paddingBottom: s(14) }}>{children}</View> : null}
     </View>
   );
 }

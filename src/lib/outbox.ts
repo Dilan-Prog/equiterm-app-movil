@@ -80,6 +80,45 @@ export interface OutboxEntry {
   response?: unknown;
   /** Tamaño total aproximado (bytes) de cuerpo + archivos. */
   sizeBytes?: number;
+  /** Escritura genérica de módulo (`type: 'module.*'`, ver src/lib/moduleWrites.ts). */
+  module?: ModuleWriteMeta;
+  /** Motivo por el que espera sin enviarse (dependencia sin sincronizar, cambios anteriores…). */
+  blockedReason?: string;
+}
+
+/** Operación de módulo encolada (contrato api-movil-escrituras). */
+export interface ModuleWriteMeta {
+  module: string;
+  moduleLabel?: string;
+  op: 'create' | 'update' | 'delete' | 'action';
+  action?: string;
+  actionLabel?: string;
+  /** Id real o `local:<client_id>` (registros creados sin internet). */
+  recordId?: string;
+  /** uuid local del alta (también en `local:<client_id>`). */
+  clientId?: string;
+  baseVersion?: string | null;
+  /** No mandar `base_version` (acción con `check_version: false`). */
+  noVersion?: boolean;
+  /** Valores del formulario (para «Editar y reenviar» un 422). */
+  formValues?: Record<string, unknown>;
+  /** ISO: cuándo se hizo en el teléfono. */
+  occurredAt: string;
+  /** Datos del formulario ya convertidos (sin archivos locales). */
+  data: Record<string, unknown>;
+  /** Título mostrado (folio provisional / título del registro). */
+  title?: string;
+  /** Modo sin internet de la operación (`full`, `validate`, `online`). */
+  offline?: string;
+  /** Se encoló sin conexión (cabecera `X-Queued: 1`). */
+  queuedOffline?: boolean;
+  /** 409 con conflicto de versión. */
+  conflict?: { message: string; server_version: string | null; server_values: Record<string, unknown> };
+  /** 422: errores por campo. */
+  errors?: Record<string, string[]>;
+  /** Id real asignado por el servidor (al confirmarse). */
+  serverId?: string;
+  serverTitle?: string;
 }
 
 export type EnqueueFile = string | { uri: string; name?: string; type?: string; field?: string };
@@ -96,6 +135,8 @@ export interface EnqueueInput {
   subtitle?: string;
   /** Intentar enviar de inmediato si hay red (default true). */
   flush?: boolean;
+  /** Escritura genérica de módulo. */
+  module?: ModuleWriteMeta;
 }
 
 /**
@@ -421,6 +462,7 @@ export async function enqueue(input: EnqueueInput): Promise<OutboxEntry> {
     createdAt: now,
     updatedAt: now,
     sizeBytes: bodySize + files.reduce((s, f) => s + (f.size ?? 0), 0),
+    module: input.module,
   };
   setItems([...snapshot.items, entry]);
   // Asegurar que quede escrito antes de devolver.
@@ -429,12 +471,41 @@ export async function enqueue(input: EnqueueInput): Promise<OutboxEntry> {
   return entry;
 }
 
+/**
+ * Copia archivos a una subcarpeta nueva del item (reenvío de un item ya
+ * encolado con archivos nuevos). Devuelve los descriptores para `files`.
+ */
+export async function persistEntryFiles(entryId: string, list: EnqueueFile[]): Promise<OutboxFile[]> {
+  const dir = new Directory(new Directory(outboxDir(), entryId), `r${Date.now()}`);
+  const files: OutboxFile[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i];
+    const desc = typeof f === 'string' ? { uri: f } : f;
+    const baseName = desc.name || fileNameFromUri(desc.uri, `archivo-${i + 1}.jpg`);
+    const name = `${String(i + 1).padStart(2, '0')}-${baseName}`.replace(/[^w.-]+/g, '_');
+    const dest = await persistFile(desc.uri, dir, name);
+    let size: number | undefined;
+    try {
+      size = dest.size ?? undefined;
+    } catch {
+      size = undefined;
+    }
+    files.push({ uri: dest.uri, name: baseName, type: desc.type || guessMime(baseName), field: desc.field || 'fotos[]', size });
+  }
+  return files;
+}
+
 /** Elimina un item (y sus archivos) de la cola. */
 export async function removeOutboxItem(id: string): Promise<void> {
   await loadOutbox();
   const item = snapshot.items.find((i) => i.id === id);
   if (!item) return;
   if (item.status === 'sending') currentXhr.get(id)?.abort();
+  try {
+    await handlerFor(item)?.onRemoved?.(item);
+  } catch {
+    // ignorar
+  }
   safeDelete(new Directory(outboxDir(), id));
   deletePdf(localPdfFile(id)); // PDF provisional generado en el teléfono
   setItems(snapshot.items.filter((i) => i.id !== id));
@@ -463,12 +534,61 @@ export function sendAllNow(): Promise<FlushResult> {
 }
 
 /* ------------------------------------------------------------------ */
+/* Manejadores por tipo (extensión: escrituras genéricas de módulos)   */
+/* ------------------------------------------------------------------ */
+
+export interface FailureDecision {
+  lastError: string;
+  autoRetry: boolean;
+  /** Detener el resto del envío (sin red, sesión expirada). */
+  stop?: boolean;
+  /** Próximo intento (default: backoff exponencial si `autoRetry`). */
+  nextAttemptAt?: number;
+  /** Cambios extra al item (p. ej. `module.conflict`). */
+  extra?: Partial<OutboxEntry>;
+}
+
+export interface OutboxTypeHandler {
+  /** Motivo para no enviar todavía (o null si está listo). */
+  blockedReason?: (item: OutboxEntry, all: OutboxEntry[]) => string | null | Promise<string | null>;
+  /** Envío propio (cuerpo JSON/multipart, cabeceras). */
+  send?: (item: OutboxEntry, token: string) => Promise<SendOutcome>;
+  /** Clasificación propia de errores HTTP. */
+  classify?: (item: OutboxEntry, out: SendOutcome) => FailureDecision;
+  /** Después de un 2xx (nunca debe lanzar). */
+  onSent?: (item: OutboxEntry, data: unknown) => void | Promise<void>;
+  /** Al eliminar el item de la cola (descartar cambios optimistas). */
+  onRemoved?: (item: OutboxEntry) => void | Promise<void>;
+}
+
+const handlers: { prefix: string; handler: OutboxTypeHandler }[] = [];
+
+/** Registra un manejador para los items cuyo `type` empieza con `prefix`. */
+export function registerOutboxHandler(prefix: string, handler: OutboxTypeHandler) {
+  const i = handlers.findIndex((h) => h.prefix === prefix);
+  if (i >= 0) handlers[i] = { prefix, handler };
+  else handlers.push({ prefix, handler });
+}
+
+function handlerFor(item: OutboxEntry): OutboxTypeHandler | undefined {
+  return handlers.find((h) => item.type.startsWith(h.prefix))?.handler;
+}
+
+/** Actualiza un item (p. ej. «Mantener la mía» o reenviar un 422 corregido). */
+export async function updateOutboxEntry(id: string, changes: Partial<OutboxEntry>): Promise<OutboxEntry | null> {
+  await loadOutbox();
+  patch(id, changes);
+  await writeChain;
+  return snapshot.items.find((i) => i.id === id) ?? null;
+}
+
+/* ------------------------------------------------------------------ */
 /* Envío                                                               */
 /* ------------------------------------------------------------------ */
 
 const currentXhr = new Map<string, XMLHttpRequest>();
 
-interface SendOutcome {
+export interface SendOutcome {
   ok: boolean;
   status: number;
   data: unknown;
@@ -478,26 +598,45 @@ interface SendOutcome {
 }
 
 function sendOne(item: OutboxEntry, token: string): Promise<SendOutcome> {
-  return new Promise((resolve) => {
-    const url = `${getApiBaseUrl()}${item.endpoint.startsWith('/') ? item.endpoint : `/${item.endpoint}`}`;
-    const form = new FormData();
-    const pairs: [string, string][] = [];
-    flatten(item.body, '', pairs);
-    for (const [k, v] of pairs) form.append(k, v);
-    form.append('idempotency_key', item.idempotencyKey);
-    for (const f of item.files) {
-      // React Native acepta { uri, name, type } como parte de archivo.
-      form.append(f.field, { uri: f.uri, name: f.name, type: f.type } as unknown as Blob);
-    }
+  const form = new FormData();
+  const pairs: [string, string][] = [];
+  flatten(item.body, '', pairs);
+  for (const [k, v] of pairs) form.append(k, v);
+  form.append('idempotency_key', item.idempotencyKey);
+  for (const f of item.files) {
+    // React Native acepta { uri, name, type } como parte de archivo.
+    form.append(f.field, { uri: f.uri, name: f.name, type: f.type } as unknown as Blob);
+  }
+  return xhrSend(item, {
+    method: item.method,
+    endpoint: item.endpoint,
+    body: form,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Idempotency-Key': item.idempotencyKey,
+      'X-Outbox-Type': item.type,
+    },
+  });
+}
 
+export interface XhrRequest {
+  method: string;
+  /** Ruta relativa a /api/mobile/v1 (puede llevar query). */
+  endpoint: string;
+  body?: FormData | string;
+  headers: Record<string, string>;
+}
+
+/** Envío XHR con progreso de subida, timeout y cancelación (usado por los manejadores de tipo). */
+export function xhrSend(item: OutboxEntry, req: XhrRequest): Promise<SendOutcome> {
+  return new Promise((resolve) => {
+    const url = `${getApiBaseUrl()}${req.endpoint.startsWith('/') ? req.endpoint : `/${req.endpoint}`}`;
     const xhr = new XMLHttpRequest();
     currentXhr.set(item.id, xhr);
-    xhr.open(item.method, url);
+    xhr.open(req.method, url);
     xhr.timeout = UPLOAD_TIMEOUT_MS;
     xhr.setRequestHeader('Accept', 'application/json');
-    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-    xhr.setRequestHeader('Idempotency-Key', item.idempotencyKey);
-    xhr.setRequestHeader('X-Outbox-Type', item.type);
+    for (const [k, v] of Object.entries(req.headers)) xhr.setRequestHeader(k, v);
 
     xhr.upload.onprogress = (e) => {
       if (!e.lengthComputable || !e.total) return;
@@ -531,7 +670,7 @@ function sendOne(item: OutboxEntry, token: string): Promise<SendOutcome> {
     xhr.onerror = () => done({ ok: false, status: 0, data: null });
     xhr.ontimeout = () => done({ ok: false, status: 0, data: null, timeout: true });
     xhr.onabort = () => done({ ok: false, status: 0, data: null, aborted: true });
-    xhr.send(form);
+    xhr.send(req.body ?? null);
   });
 }
 
@@ -542,7 +681,7 @@ function firstValidationError(data: unknown): string | undefined {
   return undefined;
 }
 
-async function readToken(): Promise<string | null> {
+export async function readToken(): Promise<string | null> {
   try {
     return await SecureStore.getItemAsync(TOKEN_KEY);
   } catch {
@@ -593,6 +732,9 @@ async function doFlush(opts: FlushOptions): Promise<FlushResult> {
   const ready = (i: OutboxEntry) => {
     if (opts.onlyIds && !opts.onlyIds.includes(i.id)) return false;
     if (i.status === 'pending') return opts.force || !i.nextAttemptAt || i.nextAttemptAt <= Date.now();
+    // Errores definitivos de módulos (409/422/403…): el usuario decide en la Bandeja;
+    // reenviarlos con la misma llave solo repetiría la respuesta guardada.
+    if (i.status === 'error' && i.module && !i.autoRetry && !opts.onlyIds) return false;
     if (i.status === 'error') return opts.force || (i.autoRetry && (!i.nextAttemptAt || i.nextAttemptAt <= Date.now()));
     return false;
   };
@@ -623,9 +765,25 @@ async function doFlush(opts: FlushOptions): Promise<FlushResult> {
       continue;
     }
 
-    patch(id, { status: 'sending', progress: 0, attempts: item.attempts + 1 });
-    const attempts = item.attempts + 1;
-    const out = await sendOne(item, token);
+    const handler = handlerFor(item);
+    if (handler?.blockedReason) {
+      let reason: string | null = null;
+      try {
+        reason = await handler.blockedReason(item, snapshot.items);
+      } catch {
+        reason = null;
+      }
+      if (reason) {
+        if (item.blockedReason !== reason) patch(id, { blockedReason: reason });
+        continue;
+      }
+    }
+    // El manejador pudo actualizar el item (sustituir ids locales).
+    const current = snapshot.items.find((i) => i.id === id) ?? item;
+
+    patch(id, { status: 'sending', progress: 0, attempts: current.attempts + 1, blockedReason: undefined });
+    const attempts = current.attempts + 1;
+    const out = handler?.send ? await handler.send(current, token) : await sendOne(current, token);
 
     if (!snapshot.items.some((i) => i.id === id)) continue; // eliminado mientras se enviaba
 
@@ -654,11 +812,32 @@ async function doFlush(opts: FlushOptions): Promise<FlushResult> {
       // PDF: guardar el oficial y descartar el provisional (en segundo plano;
       // un fallo aquí no cambia el estado «enviado»).
       onReportSent(item, out.data);
+      if (handler?.onSent) {
+        try {
+          await handler.onSent(current, out.data);
+        } catch {
+          // ignorar: el envío ya quedó registrado
+        }
+      }
       result.sent++;
       continue;
     }
 
     result.failed++;
+    if (handler?.classify) {
+      const d = handler.classify(current, out);
+      patch(id, {
+        ...(d.extra ?? {}),
+        status: 'error',
+        progress: 0,
+        lastError: d.lastError,
+        lastStatusCode: out.status || undefined,
+        autoRetry: d.autoRetry,
+        nextAttemptAt: d.autoRetry ? (d.nextAttemptAt ?? Date.now() + backoffMs(attempts)) : undefined,
+      });
+      if (d.stop) break;
+      continue;
+    }
     const s = out.status;
     let lastError: string;
     let autoRetry = true;

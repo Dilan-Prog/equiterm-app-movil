@@ -4,7 +4,9 @@ import type { OutboxEntry } from '../../lib/outbox';
 import { canGenerateLocalPdf } from '../pdf/localPdf';
 import { fontFamily, useTheme } from '../../theme';
 import { Button, DialogFrame, Icon, StatusChip, Text } from '../../ui';
-import { entryIcon, entryTitle, formatBytes, relativeWhen, uiStatus } from './format';
+import { canRetry, entryIcon, entryTitle, formatBytes, relativeWhen, uiStatus } from './format';
+
+const OP_LABEL = { create: 'Alta', update: 'Edición', delete: 'Eliminar', action: 'Acción' } as const;
 
 const LABEL = { pending: 'Pendiente', sending: 'Enviando', sent: 'Enviado', failed: 'Error' } as const;
 
@@ -30,6 +32,8 @@ export function OutboxDetailDialog({
   onDelete,
   onViewPdf,
   pdfLoading,
+  onResolveConflict,
+  onEditResend,
 }: {
   entry: OutboxEntry | null;
   onClose: () => void;
@@ -38,11 +42,20 @@ export function OutboxDetailDialog({
   /** «Ver PDF» provisional; solo se muestra en reportes sin enviar. */
   onViewPdf?: (e: OutboxEntry) => void;
   pdfLoading?: boolean;
+  /** 409 con conflicto: abrir la comparación. */
+  onResolveConflict?: (e: OutboxEntry) => void;
+  /** 422 en alta/edición: abrir el formulario para corregir y reenviar. */
+  onEditResend?: (e: OutboxEntry) => void;
 }) {
   const { colors } = useTheme();
   if (!entry) return null;
   const st = uiStatus(entry);
-  const photos = entry.files.filter((f) => f.field.startsWith('fotos')).length;
+  const photos = entry.files.filter((f) => f.field.startsWith('fotos') || f.field.startsWith('files[')).length;
+  const m = entry.module;
+  const conflict = entry.status === 'error' && !!m?.conflict;
+  const editable = entry.status === 'error' && !!m && !m.conflict && entry.lastStatusCode === 422 && (m.op === 'create' || m.op === 'update');
+  const fieldErrors = m?.errors ? Object.values(m.errors).flat().filter(Boolean).slice(0, 6) : [];
+  const retryable = canRetry(entry) || entry.status === 'pending';
   return (
     <DialogFrame visible onRequestClose={onClose} maxWidth={420}>
       <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
@@ -53,13 +66,25 @@ export function OutboxDetailDialog({
       </Text>
       <StatusChip status={st} label={LABEL[st]} />
       <View style={{ alignSelf: 'stretch', marginTop: 6 }}>
-        <Row label="Detalle" value={entry.subtitle} />
+        {m ? (
+          <>
+            <Row label="Módulo" value={m.moduleLabel || m.module} />
+            <Row label="Operación" value={m.op === 'action' ? m.actionLabel || m.action : OP_LABEL[m.op]} />
+            <Row label="Registro" value={m.serverTitle || m.title} />
+            {entry.status === 'pending' && entry.blockedReason ? <Row label="En espera" value={entry.blockedReason} /> : null}
+          </>
+        ) : (
+          <Row label="Detalle" value={entry.subtitle} />
+        )}
         <Row label="Guardado" value={relativeWhen(entry.createdAt)} />
         {entry.sentAt ? <Row label="Enviado" value={relativeWhen(entry.sentAt)} /> : null}
         <Row label="Fotos" value={photos ? String(photos) : undefined} />
         <Row label="Tamaño" value={formatBytes(entry.sizeBytes)} />
         <Row label="Intentos" value={entry.attempts ? String(entry.attempts) : undefined} />
         {entry.status === 'error' ? <Row label="Último error" value={entry.lastError} /> : null}
+        {fieldErrors.length && entry.status === 'error'
+          ? fieldErrors.map((t, i) => <Row key={i} label={i === 0 ? 'Campos' : ' '} value={`• ${t}`} />)
+          : null}
         {entry.status === 'error' && entry.autoRetry && entry.nextAttemptAt ? (
           <Row label="Reintento" value={`Automático ${relativeWhen(entry.nextAttemptAt)}`} />
         ) : null}
@@ -75,6 +100,12 @@ export function OutboxDetailDialog({
           style={{ alignSelf: 'stretch', marginTop: 8 }}
         />
       ) : null}
+      {conflict && onResolveConflict ? (
+        <Button title="Ver conflicto y decidir" icon="sync_problem" variant="dark" onPress={() => onResolveConflict(entry)} style={{ alignSelf: 'stretch', marginTop: 8 }} />
+      ) : null}
+      {editable && onEditResend ? (
+        <Button title="Editar y reenviar" icon="edit" variant="dark" onPress={() => onEditResend(entry)} style={{ alignSelf: 'stretch', marginTop: 8 }} />
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 8, alignSelf: 'stretch' }}>
         {entry.status !== 'sending' ? (
           <Button
@@ -85,7 +116,7 @@ export function OutboxDetailDialog({
             style={{ flex: 1 }}
           />
         ) : null}
-        {entry.status === 'error' || entry.status === 'pending' ? (
+        {retryable ? (
           <Button title={entry.status === 'error' ? 'Reintentar' : 'Enviar'} icon="refresh" variant="dark" onPress={() => onRetry(entry)} style={{ flex: 1 }} />
         ) : (
           <Button title="Cerrar" variant="secondary" onPress={onClose} style={{ flex: 1 }} />

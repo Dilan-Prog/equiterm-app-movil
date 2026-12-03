@@ -65,7 +65,8 @@ export function ReportDetail({ id, initialFolio, variant = 'screen', onBack }: R
     setSharing(true);
     try {
       const file = pdf.uri ? { uri: pdf.uri } : await pdf.ensure();
-      const ok = await sharePdf(file.uri, `Reporte ${vm.folio}`);
+      // Nombre del archivo compartido = folio (RPT-2026-0131.pdf), no report-131.pdf.
+      const ok = await sharePdf(file.uri, `Reporte ${vm.folio}`, vm.folio || undefined);
       if (!ok) shareText();
     } catch {
       shareText();

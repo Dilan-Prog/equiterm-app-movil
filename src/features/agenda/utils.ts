@@ -147,13 +147,17 @@ export async function openDirections(address: string) {
   }
 }
 
-/** Abre "Nuevo reporte" con el cliente y el servicio precargados. */
+/** Abre "Nuevo reporte" con el cliente, la dirección, el tipo de servicio y el servicio precargados. */
 export function createReportFor(s: AgendaService) {
   const params: Record<string, string> = { serviceId: String(s.id) };
-  const name = customerName(s.customer);
+  const c = s.customer;
+  // Nombre del catálogo (empresa o nombre), igual que en el selector de clientes del asistente.
+  const name = c && typeof c === 'object' ? (c.company || c.name || '').trim() : customerName(c);
   const id = customerId(s);
   if (name) params.customerName = name;
   if (id != null) params.customerId = String(id);
+  if (s.address?.trim()) params.address = s.address.trim();
+  if (s.title?.trim()) params.serviceType = s.title.trim();
   router.push({ pathname: '/reporte-nuevo', params });
 }
 

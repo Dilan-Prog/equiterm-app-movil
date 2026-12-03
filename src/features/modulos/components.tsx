@@ -10,7 +10,8 @@ import { Icon, Skeleton, StatusChip, Text, type IconName } from '../../ui';
 /* ------------------------------------------------------------------ */
 
 export interface ModuleRecordCardProps {
-  record: ModuleRecordSummary;
+  /** `pending`: tiene cambios en la Bandeja sin enviar. */
+  record: ModuleRecordSummary & { pending?: boolean };
   onPress?: (r: ModuleRecordSummary) => void;
   selected?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -50,6 +51,9 @@ export const ModuleRecordCard = memo(function ModuleRecordCard({ record, onPress
         <Text size={14} color="muted" numberOfLines={2}>
           {record.subtitle}
         </Text>
+      ) : null}
+      {record.pending ? (
+        <StatusChip tone="warn" icon="schedule_send" label="Pendiente de envío" dot={false} style={{ alignSelf: 'flex-start' }} />
       ) : null}
       {hasAmount || date ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 16, rowGap: 4 }}>

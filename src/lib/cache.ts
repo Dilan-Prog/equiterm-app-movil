@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearOfficialPdfs } from '../features/pdf/officialPdf';
+import { wipeLocalDb } from './db';
 
 /**
  * Caché simple en AsyncStorage para uso sin conexión.
@@ -49,6 +50,8 @@ export async function clearCache(): Promise<void> {
   } catch {
     // ignorar
   }
+  // Base local SQLite de «Más módulos» (registros, valores, catálogos, esquemas).
+  await wipeLocalDb();
   try {
     const keys = await AsyncStorage.getAllKeys();
     const ours = keys.filter((k) => k.startsWith(PREFIX));

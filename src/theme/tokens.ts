@@ -97,8 +97,22 @@ const darkExtra: typeof lightExtra = {
   warnSolid: '#f59e0b',
 };
 
+/**
+ * Ajustes de contraste del tema claro (WCAG AA ≥ 4.5:1 para texto normal).
+ * `muted` verbatim (#6b7280) da 4.39:1 sobre `soft`/`neuBg` (#f3f4f6) y 3.9:1
+ * sobre `line`; #626975 da 5.03:1 sobre `soft`, 5.53:1 sobre `card` y
+ * 5.2:1 sobre `bg`, sin cambiar el tono gris. Resto de pares medidos:
+ * ink/bg 17.5 · ink2/card 10.3 · brandInk/brandSoft 4.69 · ok/okBg 4.57 ·
+ * warn/warnBg 4.51 · err/errBg 5.30 · info/infoBg 5.49 · neu/neuBg 6.87.
+ * Nota: `onBrand` blanco sobre `brand` (#ff6213) = 3.0:1 (sólo AA en texto
+ * grande / íconos); es el naranja de marca y se mantiene en ambos temas.
+ */
+const lightAA = {
+  muted: '#626975',
+};
+
 export const palettes = {
-  light: { ...light, ...lightExtra },
+  light: { ...light, ...lightExtra, ...lightAA },
   dark: { ...dark, ...darkExtra },
 };
 

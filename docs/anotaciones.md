@@ -8,7 +8,7 @@ qué pasa, dónde, y una posible solución. Estado: **Pendiente**, **En curso** 
 
 ## 1. El teclado tapa los campos del login
 
-- **Estado:** Pendiente
+- **Estado:** Corregido, pendiente de probar en tablet. Componente reutilizable `src/components/KeyboardAvoider.tsx`: escucha `keyboardWillShow/WillHide` (iOS, con la duración del teclado) y `keyboardDidShow/DidHide` (Android, 250 ms) y anima el espacio inferior con `Easing.inOut(Easing.ease)`; después desplaza el formulario para que el botón «Iniciar sesión» (o el campo enfocado) quede sobre el teclado. Aplicado en Login, Configurar servidor, Nuevo reporte y Programar servicio.
 - **Dónde:** Login (`app/login.tsx`), tablet Android (JMS-L03, Android 15, 800×1340).
 - **Qué pasa:** al tocar «Contraseña» (o «Correo electrónico»), el teclado de la
   tablet se abre encima y tapa los dos campos y el botón «Iniciar sesión». No se
@@ -38,7 +38,7 @@ qué pasa, dónde, y una posible solución. Estado: **Pendiente**, **En curso** 
 
 ## 2. Tamaño de la app (zoom) ajustable por el usuario
 
-- **Estado:** Pendiente
+- **Estado:** Hecho, pendiente de probar en tablet — Perfil → Apariencia → «Tamaño de la app» (50–180 %, pasos de 5 %, rápidos 75/100/110/125/150, vista previa y «Restablecer 100 %», guardado en `equiterm.uiScale`); el factor sale de `useTheme()` (`scale`, `s()`, `fs()`, `typography`, `space`, `size`, `radius`) y de `useResponsive()`, pero los componentes de `src/ui` aún usan medidas fijas y falta migrarlos para que toda la app escale.
 - **Dónde:** toda la app; el ajuste iría en **Perfil → Apariencia**, junto al tema
   (`app/(app)/(tabs)/perfil.tsx`, fila «Apariencia»).
 - **Qué se necesita:** que cada persona elija qué tan grande ve la app en su
@@ -67,7 +67,7 @@ qué pasa, dónde, y una posible solución. Estado: **Pendiente**, **En curso** 
 
 ## 3. Tema claro con un solo botón
 
-- **Estado:** Pendiente
+- **Estado:** Hecho, pendiente de probar en tablet — botón sol/luna de un toque en Inicio y en el encabezado de Perfil, selector Sistema/Claro/Oscuro en Perfil → Apariencia, fundido de 220 ms, barra de estado animada y `muted` del tema claro ajustado a AA; falta instalar `expo-system-ui` (sin red al hacerlo) y el botón en el menú lateral de tablet.
 - **Dónde:** toda la app. Hoy se ve en tema oscuro.
 - **Qué se necesita:** poder pasar toda la app a un tema **claro** (por ejemplo, con
   mucha luz o en exteriores) y regresar al oscuro con **un solo toque**, sin
@@ -95,7 +95,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 4. No se puede abrir Perfil ni Usuarios en teléfono — **grave**
 
-- **Estado:** Pendiente
+- **Estado:** Corregido (pendiente de probar en tablet). Causa real: en las pestañas JS de Expo Router SDK 58, `href: null` marca la pestaña como `hidden` y `useVisibleTabsWithRedirect` redirige al instante a Inicio cualquier pestaña oculta que recibe el foco (por eso «no hacía nada»). `perfil.tsx` y `usuarios.tsx` se movieron de `app/(app)/(tabs)/` a `app/(app)/` como pantallas del Stack (misma URL `/perfil` y `/usuarios`); Perfil en teléfono tiene botón de regresar y al confirmar «Cerrar sesión» se cierra el diálogo antes para que se vea el spinner «Cerrando sesión…».
 - **Qué pasa:** en Inicio, tocar el avatar «DG» no hace nada; la tarjeta
   «Usuarios y roles» tampoco abre. Probado varias veces y con enlace directo
   (`equiterm://perfil`). Las pestañas normales (Reportes, Agenda) sí funcionan.
@@ -110,7 +110,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 5. Contadores de los filtros de Reportes no cuadran
 
-- **Estado:** Pendiente
+- **Estado:** Corregido, pendiente de probar en tablet. El API (`GET /reportes`) ahora manda `meta.counts` por estatus (respetando la búsqueda) y acepta `?status=`; los chips usan esos totales y el filtro se aplica en el servidor con paginación (prueba `MobileReportCountsTest`, documentado en `docs/api-movil.md` del backend). Requiere subir el backend; con un servidor viejo se usa el conteo local como antes.
 - **Qué pasa:** Inicio dice «131 reportes», pero en Reportes el chip «Todos»
   marca **20** y «Completado 0» aunque la lista muestra reportes «Firmado».
 - **Causa probable:** los contadores se calculan solo con la primera página
@@ -120,7 +120,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 6. La hora se corta en la vista «Semana» de Agenda
 
-- **Estado:** Pendiente
+- **Estado:** Corregido, pendiente de probar en tablet. La tarjeta de servicio de la Agenda (`src/features/agenda/AgendaServiceCard.tsx`) muestra la hora en dos renglones fijos («11:00» / «a. m.») en una columna de 64 que no corta números.
 - **Qué pasa:** en Agenda → Semana, la hora se parte en tres renglones
   («11:0 / 0 a. / m.»). En la vista «Lista» se ve bien.
 - **Solución propuesta:** dar más ancho a la columna de la hora o mostrarla en
@@ -144,7 +144,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 8. Detalles menores
 
-- **Estado:** Pendiente
+- **Estado:** Corregido, pendiente de probar en tablet. Inicio tiene fondo fijo bajo la barra de estado; el PDF compartido se llama con el folio (`RPT-2026-0131.pdf`); «Atrás» en Inicio pide un segundo toque para salir, y en Programar servicio y Configurar servidor pide confirmar si hay cambios. Falta la de lectores de pantalla en «Más módulos» (archivos de otro agente).
 - Al hacer scroll en Inicio, el contenido pasa por debajo de la barra de estado
   (hora, señal, batería) y se encima el texto; poner fondo a la zona de la barra
   de estado.
@@ -168,7 +168,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 9. «Ver PDF» no abre en Android — **grave**
 
-- **Estado:** Pendiente
+- **Estado:** Corregido (pendiente de probar en tablet). En Android «Ver PDF» abre el PDF guardado con el visor de PDF del sistema mediante `File.preview()` de expo-file-system (intent `ACTION_VIEW` con URI `content://` de su FileProvider; sin paquetes nuevos). Si no hay app de PDF se muestra `pdf.tsx` con «Intentar abrir de nuevo» y «Compartir o guardar». iOS sigue con el WebView. Sirve para el PDF oficial y el provisional de la bandeja (ambos pasan por `openPdfViewer`).
 - **Qué pasa:** al tocar «Ver PDF» en el detalle de un reporte (con o sin
   internet) o «Ver PDF» en un reporte pendiente de la Bandeja, la pantalla se
   queda con el spinner girando para siempre. «Compartir PDF» sí funciona.
@@ -181,14 +181,14 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 10. Perfil tampoco abre en tablet (menú lateral)
 
-- **Estado:** Pendiente — es parte de la anotación 4.
+- **Estado:** Corregido (pendiente de probar en tablet) — misma corrección que la anotación 4: Perfil y Usuarios ya son pantallas del Stack, el menú lateral (`go('perfil')`) las abre sin redirigir a Inicio.
 - **Qué pasa:** en horizontal (menú lateral), tocar el usuario «DG» abajo del
   menú no abre Perfil. Ni en teléfono ni en tablet se puede llegar a Perfil, así
   que **no hay forma de cerrar sesión** ni de cambiar el tema.
 
 ### 11. Menú lateral cortado en horizontal
 
-- **Estado:** Pendiente
+- **Estado:** Corregido, pendiente de probar en tablet. El layout de tablet fija el alto del menú lateral al alto medido de la pantalla, así la lista hace scroll y la conexión y el usuario quedan fijos abajo.
 - **Qué pasa:** con la tablet en horizontal, «Más módulos» y «Usuarios y roles»
   quedan tapados por la fila «Conectado · equitermindustries.com.mx» y el
   usuario; el menú no hace scroll.
@@ -197,7 +197,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 12. El selector de cliente se esconde detrás del teclado
 
-- **Estado:** Pendiente — mismo origen que la anotación 1.
+- **Estado:** Corregido, pendiente de probar en tablet. Las hojas inferiores (`src/features/agenda/form/Sheet.tsx`) ya no usan `Modal` (en Android edge-to-edge no recibe eventos del teclado): son una capa sobre la pantalla con `KeyboardAvoider`, suben con ease-in-out y se encogen al espacio libre; «Atrás» las cierra.
 - **Qué pasa:** en «Programar servicio» → Cliente, al escribir en «Buscar
   cliente» la hoja con los resultados baja y queda **detrás del teclado**; hay
   que cerrar el teclado para ver y elegir el cliente.
@@ -206,7 +206,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 13. «Crear reporte» desde la Agenda no trae el cliente
 
-- **Estado:** Pendiente
+- **Estado:** Corregido, pendiente de probar en tablet. La Agenda manda cliente (nombre del catálogo + id), dirección, tipo de servicio e id del servicio; el asistente los precarga (también si ya estaba abierto), muestra «Reporte del servicio programado · …» y liga el reporte con `servicio_id`.
 - **Qué pasa:** en un servicio programado (Empresa 1), «Crear reporte» abre el
   asistente en el paso Cliente vacío; hay que buscar el cliente otra vez.
 - **Solución propuesta:** pasar el servicio al asistente y llenar cliente,
@@ -214,7 +214,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 14. Textos a corregir
 
-- **Estado:** Pendiente
+- **Estado:** Corregido, pendiente de probar en tablet. «Created by» → «Creado por» (y otras etiquetas del detalle en español); Programar servicio dice «Se enviará al servidor; si no hay internet, se guarda en el teléfono…»; Nuevo reporte se cierra directo si no se capturó nada (o si no cambió lo precargado de la Agenda).
 - En el detalle del reporte hay una sección **«Created by»** en inglés →
   «Creado por».
 - En «Programar servicio» dice «Se guardará en el teléfono y se enviará cuando

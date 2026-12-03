@@ -12,7 +12,7 @@ import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'reac
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { OutboxProvider, useOutbox } from '../src/context/OutboxContext';
 import { useOnline } from '../src/hooks/useOnline';
-import { ThemeProvider, useTheme } from '../src/theme';
+import { ThemeProvider, ThemeTransition, useTheme } from '../src/theme';
 import { ConnectionBanner, SessionLoader, ToastProvider, useConnectionBanner } from '../src/ui';
 
 function RootNavigator() {
@@ -52,7 +52,7 @@ function AppShell() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style={isDark ? 'light' : 'dark'} animated />
       {banner ? (
         <View style={{ paddingTop: insets.top, backgroundColor: colors.card }}>
           <ConnectionBanner state={banner} pendingCount={pendingCount} />
@@ -63,6 +63,7 @@ function AppShell() {
           <RootNavigator />
         </ToastProvider>
       </SafeAreaInsetsContext.Provider>
+      <ThemeTransition />
     </View>
   );
 }

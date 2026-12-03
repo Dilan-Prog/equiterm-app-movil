@@ -76,6 +76,7 @@ import { useTheme, space, radius, fontFamily } from '../src/theme';
 | `ToastProvider` / `useToast()` | `toast.show({ kind, title, message, duration = 3400, action })` (con `action` dura 6000 ms; al tocarla se cierra el aviso), `toast.hide()`. Ya montado en el layout raíz. |
 | `ConnectionBanner` | `state`: `offline \| reconnected`, `pendingCount`, `message`. `useConnectionBanner(online, { reconnectedMs, onReconnect })`. Ya montado globalmente. |
 | `CollapsibleHeader` | `title`, `summary`, `icon`, `expanded` / `defaultExpanded`, `onToggle`, `children`, `divider`. |
+| `PickerField` | Campo que abre un selector (aspecto de `TextField`, alto mín. 52): `value`, `placeholder`, `icon`, `trailingIcon` (`null` oculta), `onPress`, `invalid`, `disabled`, `multiline`, `accessibilityLabel` (obligatorio), `accessibilityHint`. |
 
 ## Organismos
 
@@ -92,6 +93,10 @@ import { useTheme, space, radius, fontFamily } from '../src/theme';
 | `SignaturePad` | `onAccept({ path, width, height })` (path SVG `d`), `onClear`, `accepted`, `onDrawingChange(bool)` (desactiva el scroll del padre), `height` (220 / 300 tablet), `strokeWidth` (2.6), `placeholder`. |
 | `EmptyState` | `icon`, `title`, `text`, `action {label, onPress, icon?, variant?}`, `fill`. |
 | `SectionLoader` | `text` ("Cargando…"), `height`. |
+| `Sheet` | Hoja inferior (teléfono) / diálogo centrado (tablet) sobre `Modal`, sirve dentro de formularios con scroll: `visible`, `title`, `subtitle`, `onClose`, `footer` (fila de botones), `maxHeight` (0.85), `fixedHeight` (fracción en teléfono; con buscador deja el campo arriba, sobre el teclado), `tabletMaxWidth` (480). |
+| `DatePickerSheet` | Calendario (lunes primero) con mes/año, «Hoy» y «Borrar»: `visible`, `value: Date | null`, `title`, `minDate`, `maxDate`, `onChange(Date)`, `onClear`, `onClose`. |
+| `TimePickerSheet` | Hora en dos pasos (00–23, minutos cada `minuteStep` = 5): `visible`, `value` (`HH:mm`), `title`, `onChange`, `onClear`, `onClose`. |
+| `OptionSheet` | Lista de opciones en hoja: `options: SheetOption[]` (`{value,label,subtitle?}`), `selected: string[]`, `multiple` (botón «Listo»), `onSelect(values)`, `searchable` (filtra local) + `onSearch` (búsqueda del padre), `loading`, `onEndReached`, `emptyText`, `notice` (aviso «sin conexión»), `allowClear` («Ninguno»), `icon`. |
 | `SessionLoader` | Logo + spinner a pantalla completa: al abrir la app ("Iniciando…"), al iniciar sesión ("Entrando…") y al cerrarla ("Cerrando sesión…"). `text`, `overlay` (encima de todo, con fade). Lo pinta `app/_layout.tsx` según `useAuth().transition`. |
 
 ## Plantillas
@@ -130,8 +135,10 @@ app/(app)/_layout.tsx           Stack autenticado; en tablet envuelve todo con S
 app/(app)/(tabs)/_layout.tsx    Tabs con TabBar propio (teléfono); "+" → /reporte-nuevo
   index (Inicio) · reportes · agenda · bandeja · perfil (oculta) · usuarios (oculta)
 app/(app)/reportes/[id].tsx     Detalle (teléfono)
-app/(app)/modulos/              «Más módulos» (solo lectura, API genérica /modulos): index (catálogo),
-                                [key]/index (registros; en tablet lista + detalle), [key]/[id] (detalle teléfono)
+app/(app)/modulos/              «Más módulos» (API genérica /modulos, base local SQLite): index (catálogo),
+                                [key]/index (registros; en tablet lista + detalle), [key]/[id] (detalle teléfono),
+                                [key]/nuevo (alta) y [key]/[id]/editar (edición): formulario genérico
+                                (src/features/formularios) a partir de GET /modulos/{m}/esquema
 app/(app)/reporte-nuevo.tsx     Asistente (sin barra de pestañas)
 app/(app)/servicio-nuevo.tsx    Programar servicio
 ```

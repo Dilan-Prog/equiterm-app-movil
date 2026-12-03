@@ -21,11 +21,12 @@ export default function ReportesScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const online = useOnline();
-  const list = useReportList();
   const [filter, setFilter] = useState<ReportFilter>('todos');
+  // El filtro se aplica en el servidor (?status=) y los chips usan meta.counts (anotación 5).
+  const list = useReportList(filter);
   const [selected, setSelected] = useState<{ id: number; folio?: string } | null>(null);
 
-  const counts = useMemo(() => countByFilter(list.items), [list.items]);
+  const counts = useMemo(() => list.counts ?? countByFilter(list.items), [list.counts, list.items]);
   const visible = useMemo(() => applyFilter(list.items, filter), [list.items, filter]);
 
   // Tablet: seleccionar el primero para que el panel derecho no quede vacío.
@@ -91,7 +92,7 @@ export default function ReportesScreen() {
         action={forbidden ? undefined : { label: 'Reintentar', icon: 'refresh', onPress: list.reload }}
       />
     );
-  } else if (!list.items.length && !list.search) {
+  } else if (!list.items.length && !list.search && filter === 'todos') {
     empty = <EmptyReports onNew={newReport} />;
   } else {
     empty = (

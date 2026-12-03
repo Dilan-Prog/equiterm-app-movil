@@ -1,11 +1,13 @@
-import { router } from 'expo-router';
-import React, { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useRef, useState } from 'react';
+import { BackHandler, Pressable, RefreshControl, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../../../src/api/client';
 import type { Paginated, ReportSummary, ServiceItem } from '../../../src/api/types';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useOutbox } from '../../../src/context/OutboxContext';
 import { useModules } from '../../../src/features/modulos/useModules';
+import { ThemeToggleButton } from '../../../src/features/perfil/Appearance';
 import { useCachedFetch } from '../../../src/hooks/useCachedFetch';
 import { useResponsive } from '../../../src/hooks/useResponsive';
 import { cacheKeys } from '../../../src/lib/cache';
@@ -46,6 +48,7 @@ export default function HomeScreen() {
   const { user, can, refreshUser } = useAuth();
   const { colors, cardShadow, isDark } = useTheme();
   const r = useResponsive();
+  const insets = useSafeAreaInsets();
   const toast = useToast();
   const { pendingCount, refresh: refreshOutbox } = useOutbox();
   const [now] = useState(() => new Date());
@@ -105,185 +108,207 @@ export default function HomeScreen() {
   const isAdmin = !!user?.is_admin;
   const cols = r.isTablet ? 4 : 2;
 
+  // Botón «Atrás» de Android en Inicio: pedir un segundo toque antes de salir de la app (anotación 8).
+  const lastBack = useRef(0);
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        const t = Date.now();
+        if (t - lastBack.current < 2500) return false;
+        lastBack.current = t;
+        toast.show({ kind: 'info', title: 'Toca «Atrás» otra vez para salir', duration: 2500 });
+        return true;
+      });
+      return () => sub.remove();
+    }, [toast]),
+  );
+
   return (
-    <Screen
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} />}
-      contentStyle={{ paddingBottom: 28 }}
-    >
-      <View style={{ gap: 26 }}>
-        {/* Saludo */}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-          <View style={{ gap: 6, flex: 1 }}>
-            <Text size={14} color="muted" style={{ fontFamily: fontFamily.medium }}>
-              {longDate(now)}
-            </Text>
-            <Text variant="display" accessibilityRole="header">
-              {greeting(now)}, {firstName}
-            </Text>
-            <StatusChip label={roleName} tone={tone} dot={false} icon={tone === 'brand' ? 'shield_person' : undefined} size="md" />
+    <View style={{ flex: 1 }}>
+      <Screen
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} />}
+        contentStyle={{ paddingBottom: 28 }}
+      >
+        <View style={{ gap: 26 }}>
+          {/* Saludo */}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <View style={{ gap: 6, flex: 1 }}>
+              <Text size={14} color="muted" style={{ fontFamily: fontFamily.medium }}>
+                {longDate(now)}
+              </Text>
+              <Text variant="display" accessibilityRole="header">
+                {greeting(now)}, {firstName}
+              </Text>
+              <StatusChip label={roleName} tone={tone} dot={false} icon={tone === 'brand' ? 'shield_person' : undefined} size="md" />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <ThemeToggleButton />
+              {!r.isTablet ? <Avatar name={user?.name} size={48} color={colors.brand} onPress={() => router.navigate('/perfil')} /> : null}
+            </View>
           </View>
-          {!r.isTablet ? <Avatar name={user?.name} size={48} color={colors.brand} onPress={() => router.navigate('/perfil')} /> : null}
-        </View>
-
-        {/* Nuevo reporte */}
-        <Pressable
-          onPress={() => router.push('/reporte-nuevo')}
-          accessibilityRole="button"
-          accessibilityLabel="Nuevo reporte. Registra un servicio aunque no tengas internet."
-          style={({ pressed }) => ({
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 16,
-            padding: 18,
-            borderRadius: 12,
-            backgroundColor: pressed ? colors.inversePressed : colors.inverse,
-            borderWidth: 1,
-            borderColor: isDark ? colors.line : colors.inverse,
-            transform: [{ scale: pressed ? 0.98 : 1 }],
-          })}
-        >
-          <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="note_add" size={28} color="#ffffff" />
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text size={18} style={{ fontFamily: fontFamily.bold, color: '#ffffff' }}>
-              Nuevo reporte
-            </Text>
-            <Text size={14} style={{ color: colors.onInverseMuted, marginTop: 2, lineHeight: 19.6 }}>
-              Registra un servicio aunque no tengas internet.
-            </Text>
-          </View>
-          <Icon name="arrow_forward" size={24} color={colors.brand} />
-        </Pressable>
-
-        {/* Accesos */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-          {[
-            <AccessCard
-              key="reportes"
-              icon="description"
-              title="Reportes de servicio"
-              subtitle={reportsSub}
-              loading={canReports && reports.loading && !reports.data}
-              locked={!canReports}
-              onPress={() => (canReports ? router.navigate('/reportes') : toast.show({ kind: 'error', title: 'Sin permiso', message: 'Tu rol no tiene acceso a Reportes de servicio.' }))}
-            />,
-            <AccessCard
-              key="agenda"
-              icon="calendar_month"
-              title="Agenda de servicios"
-              subtitle={agendaSub}
-              loading={services.loading && !services.data}
-              onPress={() => router.navigate('/agenda')}
-            />,
-            <AccessCard
-              key="bandeja"
-              icon="outbox"
-              title="Bandeja de salida"
-              subtitle={pendingCount ? `${pendingCount} ${pendingCount === 1 ? 'pendiente' : 'pendientes'} por enviar` : 'Todo enviado'}
-              badge={pendingCount}
-              onPress={() => router.navigate('/bandeja')}
-            />,
-            <AccessCard
-              key="usuarios"
-              icon="group"
-              title="Usuarios y roles"
-              subtitle={isAdmin ? 'Administra accesos' : 'Solo administradores'}
-              locked={!isAdmin}
-              onPress={() =>
-                isAdmin
-                  ? router.navigate('/usuarios')
-                  : toast.show({ kind: 'error', title: 'Solo administradores', message: 'Pide acceso a un administrador.' })
-              }
-            />,
-            modules.visible ? (
+  
+          {/* Nuevo reporte */}
+          <Pressable
+            onPress={() => router.push('/reporte-nuevo')}
+            accessibilityRole="button"
+            accessibilityLabel="Nuevo reporte. Registra un servicio aunque no tengas internet."
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 16,
+              padding: 18,
+              borderRadius: 12,
+              backgroundColor: pressed ? colors.inversePressed : colors.inverse,
+              borderWidth: 1,
+              borderColor: isDark ? colors.line : colors.inverse,
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            })}
+          >
+            <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="note_add" size={28} color="#ffffff" />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text size={18} style={{ fontFamily: fontFamily.bold, color: '#ffffff' }}>
+                Nuevo reporte
+              </Text>
+              <Text size={14} style={{ color: colors.onInverseMuted, marginTop: 2, lineHeight: 19.6 }}>
+                Registra un servicio aunque no tengas internet.
+              </Text>
+            </View>
+            <Icon name="arrow_forward" size={24} color={colors.brand} />
+          </Pressable>
+  
+          {/* Accesos */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            {[
               <AccessCard
-                key="modulos"
-                icon="apps"
-                title="Más módulos"
-                subtitle={modules.modules.length ? `${plural(modules.modules.length, 'módulo', 'módulos')} · Solo consulta` : undefined}
-                loading={modules.loading && !modules.modules.length}
-                onPress={() => router.push('/modulos')}
-              />
-            ) : null,
-          ]
-            .filter((card): card is React.ReactElement => !!card)
-            .map((card) => (
-              <View key={card.key} style={{ width: cols === 4 ? '23.5%' : '48.2%', flexGrow: 1 }}>
-                {card}
-              </View>
-            ))}
-        </View>
-
-        {/* Resumen del día */}
-        <View style={{ gap: 12 }}>
-          <Text variant="title2" accessibilityRole="header">
-            Resumen del día
-          </Text>
-          <View style={{ flexDirection: r.isTablet ? 'row' : 'column', gap: 12, alignItems: 'flex-start' }}>
-            <SummaryCard
-              icon="event"
-              iconColor={colors.info}
-              title="Servicios de hoy"
-              count={services.data ? todayServices.length : undefined}
-              loading={services.loading && !services.data}
-              empty={services.error && !services.data ? 'No se pudo cargar la agenda.' : 'Sin servicios programados hoy.'}
-              cardShadow={cardShadow}
-            >
-              {todayServices.slice(0, 4).map((s) => (
-                <SummaryRow key={s.id} onPress={() => router.navigate('/agenda')}>
-                  <Text size={15} style={{ fontFamily: fontFamily.bold, width: 48 }} tabular>
-                    {formatTime(s.scheduled_at) || '—'}
-                  </Text>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text size={15} style={{ fontFamily: fontFamily.semibold }} numberOfLines={1}>
-                      {customerName(s.customer) || s.title || `Servicio #${s.id}`}
-                    </Text>
-                    {customerName(s.customer) && s.title ? (
-                      <Text size={13} color="muted" numberOfLines={1}>
-                        {s.title}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <StatusChip status={s.status} label={s.status_label} />
-                </SummaryRow>
+                key="reportes"
+                icon="description"
+                title="Reportes de servicio"
+                subtitle={reportsSub}
+                loading={canReports && reports.loading && !reports.data}
+                locked={!canReports}
+                onPress={() => (canReports ? router.navigate('/reportes') : toast.show({ kind: 'error', title: 'Sin permiso', message: 'Tu rol no tiene acceso a Reportes de servicio.' }))}
+              />,
+              <AccessCard
+                key="agenda"
+                icon="calendar_month"
+                title="Agenda de servicios"
+                subtitle={agendaSub}
+                loading={services.loading && !services.data}
+                onPress={() => router.navigate('/agenda')}
+              />,
+              <AccessCard
+                key="bandeja"
+                icon="outbox"
+                title="Bandeja de salida"
+                subtitle={pendingCount ? `${pendingCount} ${pendingCount === 1 ? 'pendiente' : 'pendientes'} por enviar` : 'Todo enviado'}
+                badge={pendingCount}
+                onPress={() => router.navigate('/bandeja')}
+              />,
+              <AccessCard
+                key="usuarios"
+                icon="group"
+                title="Usuarios y roles"
+                subtitle={isAdmin ? 'Administra accesos' : 'Solo administradores'}
+                locked={!isAdmin}
+                onPress={() =>
+                  isAdmin
+                    ? router.navigate('/usuarios')
+                    : toast.show({ kind: 'error', title: 'Solo administradores', message: 'Pide acceso a un administrador.' })
+                }
+              />,
+              modules.visible ? (
+                <AccessCard
+                  key="modulos"
+                  icon="apps"
+                  title="Más módulos"
+                  subtitle={modules.modules.length ? `${plural(modules.modules.length, 'módulo', 'módulos')} · Solo consulta` : undefined}
+                  loading={modules.loading && !modules.modules.length}
+                  onPress={() => router.push('/modulos')}
+                />
+              ) : null,
+            ]
+              .filter((card): card is React.ReactElement => !!card)
+              .map((card) => (
+                <View key={card.key} style={{ width: cols === 4 ? '23.5%' : '48.2%', flexGrow: 1 }}>
+                  {card}
+                </View>
               ))}
-            </SummaryCard>
-            {canReports && hasSignField ? (
+          </View>
+  
+          {/* Resumen del día */}
+          <View style={{ gap: 12 }}>
+            <Text variant="title2" accessibilityRole="header">
+              Resumen del día
+            </Text>
+            <View style={{ flexDirection: r.isTablet ? 'row' : 'column', gap: 12, alignItems: 'flex-start' }}>
               <SummaryCard
-                icon="signature"
-                iconColor={colors.warn}
-                title="Pendientes de firma"
-                count={reports.data ? unsigned.length : undefined}
-                loading={reports.loading && !reports.data}
-                empty="No hay reportes pendientes de firma."
+                icon="event"
+                iconColor={colors.info}
+                title="Servicios de hoy"
+                count={services.data ? todayServices.length : undefined}
+                loading={services.loading && !services.data}
+                empty={services.error && !services.data ? 'No se pudo cargar la agenda.' : 'Sin servicios programados hoy.'}
                 cardShadow={cardShadow}
               >
-                {unsigned.slice(0, 3).map((rep) => (
-                  <SummaryRow
-                    key={rep.id}
-                    onPress={() => router.push({ pathname: '/reportes/[id]', params: { id: String(rep.id), folio: rep.folio ?? '' } })}
-                  >
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text size={12} color="muted" style={{ fontFamily: fontFamily.semibold }} tabular>
-                        {rep.folio || `Reporte #${rep.id}`}
-                      </Text>
-                      <Text size={15} style={{ fontFamily: fontFamily.semibold }} numberOfLines={1}>
-                        {customerName(rep.customer) || 'Sin cliente'}
-                      </Text>
-                    </View>
-                    <Text size={14} color="brandInk" style={{ fontFamily: fontFamily.semibold }}>
-                      Recabar firma
+                {todayServices.slice(0, 4).map((s) => (
+                  <SummaryRow key={s.id} onPress={() => router.navigate('/agenda')}>
+                    <Text size={15} style={{ fontFamily: fontFamily.bold, width: 48 }} tabular>
+                      {formatTime(s.scheduled_at) || '—'}
                     </Text>
-                    <Icon name="chevron_right" size={20} color="muted" />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text size={15} style={{ fontFamily: fontFamily.semibold }} numberOfLines={1}>
+                        {customerName(s.customer) || s.title || `Servicio #${s.id}`}
+                      </Text>
+                      {customerName(s.customer) && s.title ? (
+                        <Text size={13} color="muted" numberOfLines={1}>
+                          {s.title}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <StatusChip status={s.status} label={s.status_label} />
                   </SummaryRow>
                 ))}
               </SummaryCard>
-            ) : null}
+              {canReports && hasSignField ? (
+                <SummaryCard
+                  icon="signature"
+                  iconColor={colors.warn}
+                  title="Pendientes de firma"
+                  count={reports.data ? unsigned.length : undefined}
+                  loading={reports.loading && !reports.data}
+                  empty="No hay reportes pendientes de firma."
+                  cardShadow={cardShadow}
+                >
+                  {unsigned.slice(0, 3).map((rep) => (
+                    <SummaryRow
+                      key={rep.id}
+                      onPress={() => router.push({ pathname: '/reportes/[id]', params: { id: String(rep.id), folio: rep.folio ?? '' } })}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text size={12} color="muted" style={{ fontFamily: fontFamily.semibold }} tabular>
+                          {rep.folio || `Reporte #${rep.id}`}
+                        </Text>
+                        <Text size={15} style={{ fontFamily: fontFamily.semibold }} numberOfLines={1}>
+                          {customerName(rep.customer) || 'Sin cliente'}
+                        </Text>
+                      </View>
+                      <Text size={14} color="brandInk" style={{ fontFamily: fontFamily.semibold }}>
+                        Recabar firma
+                      </Text>
+                      <Icon name="chevron_right" size={20} color="muted" />
+                    </SummaryRow>
+                  ))}
+                </SummaryCard>
+              ) : null}
+            </View>
           </View>
         </View>
-      </View>
-    </Screen>
+      </Screen>
+    {/* Fondo fijo bajo la barra de estado: el contenido ya no se encima con la hora y la batería al hacer scroll (anotación 8). */}
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: colors.bg }} />
+    </View>
   );
 }
 

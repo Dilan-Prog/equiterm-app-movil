@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, api } from '../../api/client';
-import type { ReportSummary } from '../../api/types';
+import { ApiError, apiRequest } from '../../api/client';
+import type { Paginated, ReportSummary } from '../../api/types';
 import { useOnline } from '../../hooks/useOnline';
 import { cacheKeys, getCache, setCache } from '../../lib/cache';
+import { FILTER_STATUS, countsFromMeta, type ReportCounts, type ReportFilter } from './status';
 
 export const PER_PAGE = 20;
 export const SEARCH_DEBOUNCE_MS = 600;
 
-type CachedList = { items: ReportSummary[]; lastPage: number; total: number | null };
+type CachedList = { items: ReportSummary[]; lastPage: number; total: number | null; counts?: ReportCounts | null };
+
+type ReportPage = Paginated<ReportSummary> & { meta?: { counts?: unknown } | null };
+
+/** GET /reportes con filtro de estatus del servidor (`meta.counts` = totales por estatus). */
+function fetchReports(params: { search?: string; status?: string; page: number; per_page: number }) {
+  return apiRequest<ReportPage>('/reportes', { query: { ...params, search: params.search || undefined } });
+}
 
 export interface ReportListState {
   /** Texto del buscador (inmediato). */
@@ -19,6 +27,8 @@ export interface ReportListState {
   submitSearch: () => void;
   items: ReportSummary[];
   total: number | null;
+  /** Totales por chip de todas las páginas (`meta.counts` del API); `null` si el servidor no los manda. */
+  counts: ReportCounts | null;
   /** Primera carga sin datos que mostrar. */
   loading: boolean;
   refreshing: boolean;
@@ -38,7 +48,8 @@ export interface ReportListState {
  * deslizar para actualizar y scroll infinito. La caché de la primera página
  * se muestra al instante mientras llega la respuesta.
  */
-export function useReportList(): ReportListState {
+export function useReportList(filter: ReportFilter = 'todos'): ReportListState {
+  const status = FILTER_STATUS[filter];
   const online = useOnline();
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
@@ -46,6 +57,7 @@ export function useReportList(): ReportListState {
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
   const [total, setTotal] = useState<number | null>(null);
+  const [counts, setCounts] = useState<ReportCounts | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -62,7 +74,7 @@ export function useReportList(): ReportListState {
   const loadFirstPage = useCallback(
     async (mode: 'initial' | 'refresh') => {
       const id = ++reqId.current;
-      const key = cacheKeys.reportList(search);
+      const key = `${cacheKeys.reportList(search)}${status ? `.${status}` : ''}`;
       setError(null);
       if (mode === 'refresh') {
         setRefreshing(true);
@@ -76,6 +88,7 @@ export function useReportList(): ReportListState {
         if (cached) {
           setItems(cached.data.items ?? []);
           setTotal(cached.data.total ?? null);
+          if (cached.data.counts) setCounts(cached.data.counts);
           setSavedAt(cached.savedAt);
           setLoading(false);
         } else {
@@ -84,18 +97,20 @@ export function useReportList(): ReportListState {
         }
       }
       try {
-        const res = await api.reports({ search, page: 1, per_page: PER_PAGE });
+        const res = await fetchReports({ search, status, page: 1, per_page: PER_PAGE });
         if (id !== reqId.current) return;
         const data = Array.isArray(res?.data) ? res.data : [];
         const lp = Number(res?.meta?.last_page ?? 1) || 1;
         const tot = res?.meta?.total ?? null;
+        const cnt = countsFromMeta(res?.meta?.counts);
         setItems(data);
         setPage(1);
         setLastPage(lp);
         setTotal(tot);
+        setCounts(cnt);
         setFromCache(false);
         setSavedAt(Date.now());
-        setCache<CachedList>(key, { items: data, lastPage: lp, total: tot });
+        setCache<CachedList>(key, { items: data, lastPage: lp, total: tot, counts: cnt });
       } catch (e) {
         if (id !== reqId.current) return;
         const err = e instanceof ApiError ? e : new ApiError('Error inesperado', 0);
@@ -106,6 +121,7 @@ export function useReportList(): ReportListState {
           if (cached) {
             setItems(cached.data.items ?? []);
             setTotal(cached.data.total ?? null);
+            setCounts(cached.data.counts ?? null);
             setPage(1);
             setLastPage(1);
             setFromCache(true);
@@ -115,6 +131,7 @@ export function useReportList(): ReportListState {
         }
         setItems([]);
         setTotal(null);
+        setCounts(null);
         setFromCache(false);
       } finally {
         if (id === reqId.current) {
@@ -123,7 +140,7 @@ export function useReportList(): ReportListState {
         }
       }
     },
-    [search],
+    [search, status],
   );
 
   useEffect(() => {
@@ -146,7 +163,7 @@ export function useReportList(): ReportListState {
     setLoadingMore(true);
     try {
       const next = page + 1;
-      const res = await api.reports({ search, page: next, per_page: PER_PAGE });
+      const res = await fetchReports({ search, status, page: next, per_page: PER_PAGE });
       if (id !== reqId.current) return;
       const data = Array.isArray(res?.data) ? res.data : [];
       setItems((prev) => {
@@ -160,7 +177,7 @@ export function useReportList(): ReportListState {
     } finally {
       if (id === reqId.current) setLoadingMore(false);
     }
-  }, [loading, loadingMore, refreshing, fromCache, page, lastPage, search]);
+  }, [loading, loadingMore, refreshing, fromCache, page, lastPage, search, status]);
 
   return {
     query,
@@ -169,6 +186,7 @@ export function useReportList(): ReportListState {
     submitSearch: () => setSearch(query.trim()),
     items,
     total,
+    counts,
     loading,
     refreshing,
     loadingMore,

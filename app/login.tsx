@@ -1,10 +1,11 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import React, { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View, type TextInputInstance } from 'react-native';
+import { Pressable, ScrollView, View, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { ApiError } from '../src/api/client';
+import { KeyboardAvoider } from '../src/components/KeyboardAvoider';
 import { useAuth } from '../src/context/AuthContext';
 import { useOnline } from '../src/hooks/useOnline';
 import { useResponsive } from '../src/hooks/useResponsive';
@@ -29,6 +30,8 @@ export default function LoginScreen() {
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string; both?: boolean }>({});
   const passRef = useRef<TextInputInstance>(null);
   const taps = useRef<{ n: number; t: number }>({ n: 0, t: 0 });
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const submitRef = useRef<ViewInstance>(null);
 
   // 5 toques al logo → Configurar servidor (atajo oculto de la fase 1).
   const onLogoPress = () => {
@@ -140,7 +143,10 @@ export default function LoginScreen() {
         />
       </View>
 
-      <Button title="Iniciar sesión" loadingTitle="Iniciando sesión…" size="lg" onPress={submit} loading={loading} />
+      {/* Al abrir el teclado el formulario sube hasta que este botón queda visible. */}
+      <View ref={submitRef}>
+        <Button title="Iniciar sesión" loadingTitle="Iniciando sesión…" size="lg" onPress={submit} loading={loading} />
+      </View>
     </View>
   );
 
@@ -164,8 +170,9 @@ export default function LoginScreen() {
   );
 
   const formColumn = (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoider scrollRef={scrollRef} anchorRef={submitRef}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{
           flexGrow: 1,
           alignItems: 'center',
@@ -178,7 +185,7 @@ export default function LoginScreen() {
         {form}
         {footer}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 
   if (!r.isTablet) return <View style={{ flex: 1, backgroundColor: colors.card }}>{formColumn}</View>;

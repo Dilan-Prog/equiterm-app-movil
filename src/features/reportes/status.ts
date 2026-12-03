@@ -36,6 +36,27 @@ export function reportBucket(r: Pick<ReportSummary, 'status' | 'status_label' | 
   return null;
 }
 
+/** Estatus del API para cada chip (el servidor filtra con `?status=`). */
+export const FILTER_STATUS: Record<ReportFilter, string | undefined> = {
+  todos: undefined,
+  borrador: 'draft',
+  en_proceso: 'in_progress',
+  completado: 'completed',
+  firmado: 'signed',
+};
+
+export type ReportCounts = Record<ReportFilter, number>;
+
+/** `meta.counts` del API ({ all, draft, in_progress, completed, signed }) → conteos por chip. */
+export function countsFromMeta(raw: unknown): ReportCounts | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const c = raw as Record<string, unknown>;
+  const n = (k: string) => (typeof c[k] === 'number' ? (c[k] as number) : Number(c[k]) || 0);
+  if (c.all === undefined) return null;
+  return { todos: n('all'), borrador: n('draft'), en_proceso: n('in_progress'), completado: n('completed'), firmado: n('signed') };
+}
+
+/** Conteo local (sólo lo cargado): respaldo si el servidor no manda `meta.counts`. */
 export function countByFilter(items: ReportSummary[]): Record<ReportFilter, number> {
   const counts: Record<ReportFilter, number> = { todos: items.length, borrador: 0, en_proceso: 0, completado: 0, firmado: 0 };
   for (const it of items) {

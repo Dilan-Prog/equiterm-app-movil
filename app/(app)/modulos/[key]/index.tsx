@@ -3,19 +3,26 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ModuleRecordSummary } from '../../../../src/api/types';
+import { useFormSchema, useModuleAbilities } from '../../../../src/features/formularios/hooks';
 import { ModuleRecordCard, RecordListSkeleton } from '../../../../src/features/modulos/components';
 import { ModuleRecordDetail } from '../../../../src/features/modulos/ModuleRecordDetail';
+import { useLocalModuleRecords } from '../../../../src/features/modulos/useLocalModule';
 import { useModuleRecords } from '../../../../src/features/modulos/useModuleRecords';
 import { CachedNotice } from '../../../../src/features/reportes/components/States';
 import { useOnline } from '../../../../src/hooks/useOnline';
 import { useResponsive } from '../../../../src/hooks/useResponsive';
+import { formatSavedAt } from '../../../../src/lib/cache';
+import { MODULE_WRITE_MSG } from '../../../../src/lib/moduleWrites';
 import { useTheme } from '../../../../src/theme';
-import { EmptyState, Header, IconButton, SearchBar, Spinner, Text } from '../../../../src/ui';
+import { Button, EmptyState, Header, Icon, IconButton, SearchBar, Spinner, Text } from '../../../../src/ui';
 
 type Selected = { id: string; title?: string };
+type Item = ModuleRecordSummary & { pending?: boolean };
 
 /**
- * Registros de un módulo (solo lectura). Teléfono: lista → /modulos/[key]/[id].
+ * Registros de un módulo. Lee de la base local (SQLite, sin internet) y se
+ * sincroniza en segundo plano; si el servidor aún no tiene `/sync`, usa la
+ * consulta en línea de siempre. Teléfono: lista → /modulos/[key]/[id].
  * Tablet (≥ 768): lista 40 % a la izquierda y detalle a la derecha.
  */
 export default function ModuloRegistrosScreen() {
@@ -25,16 +32,38 @@ export default function ModuloRegistrosScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const online = useOnline();
-  const list = useModuleRecords(moduleKey);
+  const local = useLocalModuleRecords(moduleKey);
+  const legacy = useModuleRecords(moduleKey, local.mode === 'legacy');
+  const useLegacy = local.mode === 'legacy';
+  const { schema } = useFormSchema(moduleKey);
+  const ab = useModuleAbilities(moduleKey, schema);
   const [selected, setSelected] = useState<Selected | null>(null);
-  const label = list.label || (params.label ? String(params.label) : '') || 'Módulo';
+  const label = schema?.label || legacy.label || (params.label ? String(params.label) : '') || 'Módulo';
+  const canCreate = ab.canCreate;
+  const createBlocked = canCreate && ab.needsInternet(schema?.create) && online === false;
+  const readOnly = !schema || ab.hidden || (!ab.canCreate && !ab.canEdit && !ab.canDelete && !ab.actions.some((a) => ab.canAction(a)));
+  const subtitle = readOnly ? 'Solo consulta' : undefined;
+
+  // Vista unificada.
+  const items: Item[] = useLegacy ? legacy.items : local.items;
+  const query = useLegacy ? legacy.query : local.query;
+  const setQuery = useLegacy ? legacy.setQuery : local.setQuery;
+  const search = useLegacy ? legacy.search : local.search;
+  const total = useLegacy ? legacy.total : local.total;
+  const loading = useLegacy ? legacy.loading : local.loading || (local.mode === 'unknown' && !local.items.length);
+  const refreshing = useLegacy ? legacy.refreshing : local.refreshing;
+  const refresh = useLegacy ? legacy.refresh : local.refresh;
+  const hasMore = useLegacy ? legacy.hasMore : local.hasMore;
+  const loadMore = useLegacy ? legacy.loadMore : local.loadMore;
+  const error = useLegacy ? legacy.error : local.error;
 
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/modulos'));
+  const openNew = () => router.push({ pathname: '/modulos/[key]/nuevo', params: { key: moduleKey, label } });
 
   // Tablet: seleccionar el primero para que el panel derecho no quede vacío.
   useEffect(() => {
-    if (isTablet && !selected && list.items.length) setSelected({ id: String(list.items[0].id), title: list.items[0].title });
-  }, [isTablet, selected, list.items]);
+    if (isTablet && !selected && items.length) setSelected({ id: String(items[0].id), title: items[0].title });
+  }, [isTablet, selected, items]);
 
   const onPressRecord = useCallback(
     (rec: ModuleRecordSummary) => {
@@ -50,11 +79,11 @@ export default function ModuloRegistrosScreen() {
 
   /* Estados vacíos --------------------------------------------------- */
   let empty: React.ReactElement;
-  if (list.loading) {
+  if (loading) {
     empty = <RecordListSkeleton />;
-  } else if (list.error && !list.fromCache && !list.items.length) {
-    const forbidden = list.error.status === 403;
-    const notFound = list.error.status === 404;
+  } else if (error && !items.length && (useLegacy ? !legacy.fromCache : true)) {
+    const forbidden = error.status === 403;
+    const notFound = error.status === 404;
     empty = (
       <EmptyState
         icon={forbidden ? 'lock' : notFound ? 'search_off' : 'cloud_off'}
@@ -64,70 +93,102 @@ export default function ModuloRegistrosScreen() {
             ? 'No tienes permiso para consultar este módulo.'
             : notFound
               ? 'Este módulo no está disponible para consulta en la app.'
-              : list.error.message || 'Revisa tu conexión e inténtalo de nuevo.'
+              : error.message || 'Revisa tu conexión e inténtalo de nuevo.'
         }
-        action={forbidden || notFound ? undefined : { label: 'Reintentar', icon: 'refresh', onPress: list.reload }}
+        action={forbidden || notFound ? undefined : { label: 'Reintentar', icon: 'refresh', onPress: refresh }}
       />
     );
-  } else if (!list.items.length && !list.search) {
-    empty = <EmptyState icon="inbox" title="Sin registros" text={`Todavía no hay registros en ${label}.`} />;
+  } else if (!items.length && !search) {
+    empty = (
+      <EmptyState
+        icon="inbox"
+        title="Sin registros"
+        text={online === false && !useLegacy && !local.lastSync ? 'Aún no hay datos guardados de este módulo. Conéctate a internet para descargarlos.' : `Todavía no hay registros en ${label}.`}
+        action={canCreate && !createBlocked ? { label: 'Nuevo', icon: 'add', onPress: openNew } : undefined}
+      />
+    );
   } else {
     empty = (
       <EmptyState
         icon="search_off"
         title="Sin resultados"
         text="No encontramos registros con esa búsqueda."
-        action={{ label: 'Limpiar búsqueda', icon: 'filter_alt_off', onPress: () => list.setQuery('') }}
+        action={{ label: 'Limpiar búsqueda', icon: 'filter_alt_off', onPress: () => setQuery('') }}
       />
     );
   }
 
-  const search = (
-    <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 8 }}>
-      <SearchBar
-        value={list.query}
-        onChangeText={list.setQuery}
-        placeholder={`Buscar en ${label}`}
-        loading={list.query.trim() !== list.search || (list.loading && !!list.search)}
-        onSubmitEditing={list.submitSearch}
-        returnKeyType="search"
-      />
-      {list.total !== null && !list.loading ? (
-        <Text size={13} color="muted" style={{ marginTop: 8, paddingHorizontal: 4 }}>
-          {list.total === 1 ? '1 registro' : `${list.total.toLocaleString('es-MX')} registros`}
+  const newButton = canCreate ? (
+    <View style={{ gap: 4 }}>
+      <Button title="Nuevo" icon="add" size="sm" block={false} onPress={openNew} disabled={createBlocked} />
+      {createBlocked ? (
+        <Text variant="caption" color="muted">
+          {MODULE_WRITE_MSG.needsInternet}
         </Text>
       ) : null}
+    </View>
+  ) : null;
+
+  const status = !useLegacy && local.mode === 'local' ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, paddingHorizontal: 4 }}>
+      {local.syncing ? <Spinner size={14} /> : <Icon name={online === false ? 'cloud_off' : 'cloud_done'} size={16} color="muted" />}
+      <Text size={13} color="muted" style={{ flex: 1 }} numberOfLines={1}>
+        {[
+          total !== null ? (total === 1 ? '1 registro' : `${total.toLocaleString('es-MX')} registros`) : null,
+          local.syncing ? 'Sincronizando…' : local.lastSync ? `Guardado en el teléfono · ${formatSavedAt(local.lastSync)}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </Text>
+    </View>
+  ) : total !== null && !loading ? (
+    <Text size={13} color="muted" style={{ marginTop: 8, paddingHorizontal: 4 }}>
+      {total === 1 ? '1 registro' : `${total.toLocaleString('es-MX')} registros`}
+    </Text>
+  ) : null;
+
+  const searchBox = (
+    <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 8 }}>
+      <SearchBar
+        value={query}
+        onChangeText={setQuery}
+        placeholder={`Buscar en ${label}`}
+        loading={query.trim() !== search || (loading && !!search)}
+        onSubmitEditing={useLegacy ? legacy.submitSearch : local.submitSearch}
+        returnKeyType="search"
+      />
+      {status}
     </View>
   );
 
   const listView = (
     <FlatList
-      data={list.items}
+      data={items}
       keyExtractor={(it) => String(it.id)}
       renderItem={({ item }) => (
         <ModuleRecordCard record={item} onPress={onPressRecord} selected={isTablet && String(item.id) === selected?.id} />
       )}
       ItemSeparatorComponent={Separator}
       ListHeaderComponent={
-        list.fromCache && online !== false ? (
-          <CachedNotice savedAt={list.savedAt} message={list.error?.message} style={{ marginBottom: 12 }} />
+        useLegacy && legacy.fromCache && online !== false ? (
+          <CachedNotice savedAt={legacy.savedAt} message={legacy.error?.message} style={{ marginBottom: 12 }} />
         ) : undefined
       }
       ListEmptyComponent={empty}
       ListFooterComponent={
-        list.loadingMore ? (
+        useLegacy && legacy.loadingMore ? (
           <View style={{ paddingVertical: 16, alignItems: 'center' }}>
             <Spinner size="sm" />
           </View>
         ) : undefined
       }
       contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, paddingBottom: 24 + (isTablet ? 0 : insets.bottom), flexGrow: 1 }}
-      onEndReached={list.hasMore ? list.loadMore : undefined}
+      onEndReached={hasMore ? loadMore : undefined}
       onEndReachedThreshold={0.4}
       refreshControl={
         <RefreshControl
-          refreshing={list.refreshing}
-          onRefresh={list.refresh}
+          refreshing={refreshing}
+          onRefresh={refresh}
           tintColor={colors.brand}
           colors={[colors.brand]}
           progressBackgroundColor={colors.card}
@@ -143,8 +204,29 @@ export default function ModuloRegistrosScreen() {
   if (!isTablet) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <Header variant="compact" title={label} subtitle="Solo consulta" onBack={back} />
-        {search}
+        <Header
+          variant="compact"
+          title={label}
+          subtitle={subtitle}
+          onBack={back}
+          right={
+            canCreate ? (
+              <IconButton
+                icon="add"
+                variant="soft"
+                accessibilityLabel={createBlocked ? `Nuevo registro. ${MODULE_WRITE_MSG.needsInternet}` : 'Nuevo registro'}
+                disabled={createBlocked}
+                onPress={openNew}
+              />
+            ) : undefined
+          }
+        />
+        {createBlocked ? (
+          <Text variant="caption" color="muted" align="center" style={{ paddingTop: 8 }}>
+            {MODULE_WRITE_MSG.needsInternet} para crear registros.
+          </Text>
+        ) : null}
+        {searchBox}
         {listView}
       </View>
     );
@@ -159,23 +241,34 @@ export default function ModuloRegistrosScreen() {
             <Text size={22} weight="bold" style={{ letterSpacing: -0.22 }} numberOfLines={1} accessibilityRole="header">
               {label}
             </Text>
-            <Text size={13} color="muted">
-              Solo consulta
-            </Text>
+            {subtitle ? (
+              <Text size={13} color="muted">
+                {subtitle}
+              </Text>
+            ) : null}
           </View>
+          {newButton}
         </View>
-        {search}
+        {searchBox}
         {listView}
       </View>
       <View style={{ flex: 1 }}>
         {selected ? (
-          <ModuleRecordDetail key={selected.id} moduleKey={moduleKey} id={selected.id} initialTitle={selected.title} moduleLabel={label} variant="pane" />
+          <ModuleRecordDetail
+            key={selected.id}
+            moduleKey={moduleKey}
+            id={selected.id}
+            initialTitle={selected.title}
+            moduleLabel={label}
+            variant="pane"
+            onDeleted={() => setSelected(null)}
+          />
         ) : (
           <View style={{ flex: 1, paddingTop: insets.top }}>
             <EmptyState
               icon="apps"
-              title={list.loading ? 'Cargando registros…' : 'Selecciona un registro'}
-              text={list.loading ? undefined : 'El detalle aparecerá aquí.'}
+              title={loading ? 'Cargando registros…' : 'Selecciona un registro'}
+              text={loading ? undefined : 'El detalle aparecerá aquí.'}
             />
           </View>
         )}
