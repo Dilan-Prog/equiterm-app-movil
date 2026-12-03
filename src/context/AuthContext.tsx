@@ -11,9 +11,17 @@ const TOKEN_KEY = 'equiterm_token';
 
 type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
 
+/** Pantalla de carga a pantalla completa mientras se entra o se sale. */
+export type AuthTransition = 'login' | 'logout' | null;
+
+/** Tiempo que la pantalla de carga sigue visible tras cambiar de sesión (cubre el cambio de pantalla). */
+const TRANSITION_TAIL_MS = 500;
+
 interface AuthContextValue {
   status: AuthStatus;
   user: User | null;
+  /** 'login' / 'logout' mientras se entra o se sale (spinner a pantalla completa). */
+  transition: AuthTransition;
   /** Mensaje mostrado en login tras cierre de sesión forzado (401). */
   notice: string | null;
   login: (email: string, password: string) => Promise<void>;
@@ -35,6 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<User | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [transition, setTransition] = useState<AuthTransition>(null);
   const loggingOut = useRef(false);
 
   const clearSession = useCallback(async (wipeCache: boolean) => {
@@ -53,6 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (opts?: { notice?: string }) => {
       if (loggingOut.current) return;
       loggingOut.current = true;
+      setTransition('logout');
       try {
         // Intentar revocar el token en el servidor (sin bloquear si no hay red).
         await Promise.race([api.logout().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
@@ -60,6 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await clearSession(true);
         setNotice(opts?.notice ?? null);
         loggingOut.current = false;
+        setTimeout(() => setTransition(null), TRANSITION_TAIL_MS);
       }
     },
     [clearSession],
@@ -124,20 +135,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearSession]);
 
   const login = useCallback(async (email: string, password: string) => {
-    const res = await api.login(email.trim(), password, deviceName());
-    if (!res?.token) throw new ApiError('Respuesta inválida del servidor al iniciar sesión.', 200, res);
-    setAuthToken(res.token);
+    setTransition('login');
     try {
-      await SecureStore.setItemAsync(TOKEN_KEY, res.token);
-    } catch {
-      // Si falla el almacenamiento seguro, la sesión dura sólo mientras la app esté abierta.
+      const res = await api.login(email.trim(), password, deviceName());
+      if (!res?.token) throw new ApiError('Respuesta inválida del servidor al iniciar sesión.', 200, res);
+      setAuthToken(res.token);
+      try {
+        await SecureStore.setItemAsync(TOKEN_KEY, res.token);
+      } catch {
+        // Si falla el almacenamiento seguro, la sesión dura sólo mientras la app esté abierta.
+      }
+      let u = res.user;
+      if (!u) u = await api.me();
+      await setCache(cacheKeys.user, u);
+      setNotice(null);
+      setUser(u);
+      setStatus('signedIn');
+    } catch (e) {
+      // Error: quitar la pantalla de carga de inmediato para ver el aviso del login.
+      setTransition(null);
+      throw e;
     }
-    let u = res.user;
-    if (!u) u = await api.me();
-    await setCache(cacheKeys.user, u);
-    setNotice(null);
-    setUser(u);
-    setStatus('signedIn');
+    setTimeout(() => setTransition(null), TRANSITION_TAIL_MS);
   }, []);
 
   const refreshUser = useCallback(async () => {
@@ -157,8 +176,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, notice, login, logout, refreshUser, can, clearNotice: () => setNotice(null) }),
-    [status, user, notice, login, logout, refreshUser, can],
+    () => ({ status, user, transition, notice, login, logout, refreshUser, can, clearNotice: () => setNotice(null) }),
+    [status, user, transition, notice, login, logout, refreshUser, can],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

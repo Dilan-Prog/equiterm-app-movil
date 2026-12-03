@@ -56,7 +56,7 @@ import { useTheme, space, radius, fontFamily } from '../src/theme';
 | `ProgressBar` | `value` 0–100, `tone`: `info \| warn \| brand \| ok`, `showLabel`, `trackColor`. |
 | `TextField` | Props de TextInput + `invalid`, `disabled`, `leftIcon`, `rightIcon` + `onRightIconPress`, `unit`, `password` (ojo mostrar/ocultar), `size`: `md` 52 · `sm` 48, `multiline` (mín. 96), `style` (contenedor), `inputStyle`. `ref` → TextInput. |
 | `Skeleton` | `w`, `h`, `r`, `tone`: `soft \| line`. `ReportCardSkeleton` listo para listas. |
-| `Logo` | `size`: `lg` · `md` · `sm`, `onDark`. |
+| `Logo` | Logotipo oficial (PNG de `assets/brand/`, el mismo del panel web). `size`: `lg` 48 · `md` 44 · `sm` 34 de alto, `onDark` (versión blanca; default según tema). |
 
 ## Moléculas
 
@@ -92,6 +92,7 @@ import { useTheme, space, radius, fontFamily } from '../src/theme';
 | `SignaturePad` | `onAccept({ path, width, height })` (path SVG `d`), `onClear`, `accepted`, `onDrawingChange(bool)` (desactiva el scroll del padre), `height` (220 / 300 tablet), `strokeWidth` (2.6), `placeholder`. |
 | `EmptyState` | `icon`, `title`, `text`, `action {label, onPress, icon?, variant?}`, `fill`. |
 | `SectionLoader` | `text` ("Cargando…"), `height`. |
+| `SessionLoader` | Logo + spinner a pantalla completa: al abrir la app ("Iniciando…"), al iniciar sesión ("Entrando…") y al cerrarla ("Cerrando sesión…"). `text`, `overlay` (encima de todo, con fade). Lo pinta `app/_layout.tsx` según `useAuth().transition`. |
 
 ## Plantillas
 

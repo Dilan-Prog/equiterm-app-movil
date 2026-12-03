@@ -13,32 +13,28 @@ import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { OutboxProvider, useOutbox } from '../src/context/OutboxContext';
 import { useOnline } from '../src/hooks/useOnline';
 import { ThemeProvider, useTheme } from '../src/theme';
-import { ConnectionBanner, Logo, SectionLoader, ToastProvider, useConnectionBanner } from '../src/ui';
+import { ConnectionBanner, SessionLoader, ToastProvider, useConnectionBanner } from '../src/ui';
 
 function RootNavigator() {
-  const { status } = useAuth();
+  const { status, transition } = useAuth();
   const { colors } = useTheme();
 
-  if (status === 'loading') {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', gap: 24 }}>
-        <Logo />
-        <SectionLoader text="Iniciando…" height={120} />
-      </View>
-    );
-  }
+  if (status === 'loading') return <SessionLoader text="Iniciando…" />;
 
   const signedIn = status === 'signedIn';
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(app)" />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="login" />
-      </Stack.Protected>
-      <Stack.Screen name="servidor" options={{ presentation: 'modal' }} />
-    </Stack>
+    <View style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(app)" />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="login" />
+        </Stack.Protected>
+        <Stack.Screen name="servidor" options={{ presentation: 'modal' }} />
+      </Stack>
+      {transition ? <SessionLoader overlay text={transition === 'login' ? 'Entrando…' : 'Cerrando sesión…'} /> : null}
+    </View>
   );
 }
 

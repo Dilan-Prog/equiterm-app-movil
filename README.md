@@ -157,6 +157,31 @@ app-movil/
 
 ---
 
+## Marca: logotipo, ícono y pantalla de carga
+
+- **Logotipo** (`src/ui/atoms/Logo.tsx`): imágenes oficiales en `assets/brand/`, copiadas del panel web (`simari-calderas/public/images/logo/`, versiones horizontales *negro-color* y *blanco-color* a 2x). Se usa en el login, la pantalla de carga y el menú lateral de tablet.
+- **Ícono de la app** (`assets/icon.png` y `assets/android-icon-*.png`): fondo negro `#141516` con el logotipo vertical *blanco-color* al centro; `monochrome` usa el logotipo vertical blanco (íconos temáticos de Android). La pantalla de arranque (`assets/splash-icon.png`) usa el mismo logotipo sobre el mismo fondo.
+- **Spinner de sesión** (`SessionLoader`): logotipo + spinner a pantalla completa al abrir la app («Iniciando…»), al iniciar sesión («Entrando…») y al cerrarla («Cerrando sesión…»), según `useAuth().transition`.
+- Los íconos sólo cambian al compilar un APK nuevo (EAS o compilación local); no se actualizan con Expo Go.
+
+---
+
+## Compilar el APK en la PC (Windows, sin EAS)
+
+Requiere JDK 17, Android SDK (`ANDROID_HOME`) con NDK 27.1.12297006 y **CMake 3.31.6** (su ninja 1.12 soporta rutas largas; con el 3.22.1 falla con *Filename longer than 260 characters*), y las rutas largas de Windows activadas (`HKLM\SYSTEM\CurrentControlSet\Control\FileSystem\LongPathsEnabled = 1`, como administrador).
+
+```powershell
+npx.cmd expo prebuild -p android --no-install
+Set-Content android\local.properties "cmake.dir=C:/Users/<usuario>/AppData/Local/Android/Sdk/cmake/3.31.6"
+cd android; .\gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a
+adb install -r app\build\outputs\apk\release\app-release.apk
+```
+
+- El APK local va firmado con la llave de depuración: para instalarlo sobre uno de EAS (o al revés) hay que desinstalar primero (`adb uninstall mx.equiterm.app`), lo que cierra la sesión y borra los reportes sin enviar.
+- `expo prebuild` cambia los scripts `android`/`ios` de `package.json`: no subas ese cambio.
+
+---
+
 ## Antes de producción
 
 - **Quitar el tráfico HTTP sin cifrar** de `app.json`, y usar `https://` en el servidor:
@@ -164,4 +189,3 @@ app-movil/
   - Plugin `expo-build-properties` → `android.usesCleartextTraffic: true` → eliminar.
   - (En Expo Go estas opciones no aplican; sólo afectan a builds propios con EAS.)
 - Generar builds firmados con EAS (`npx eas-cli@latest build`) en lugar de usar Expo Go.
-- Definir íconos y splash definitivos de Equiterm en `assets/`.

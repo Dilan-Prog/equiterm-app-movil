@@ -49,6 +49,7 @@ export { InactivityDialog, type InactivityDialogProps } from './organisms/Inacti
 export { SignaturePad, type SignaturePadProps, type SignatureResult } from './organisms/SignaturePad';
 export { EmptyState, type EmptyStateProps } from './organisms/EmptyState';
 export { SectionLoader, type SectionLoaderProps } from './organisms/SectionLoader';
+export { SessionLoader, type SessionLoaderProps } from './organisms/SessionLoader';
 
 // Plantillas
 export { Screen, ScreenFooter, type ScreenProps } from './templates/Screen';
