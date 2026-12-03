@@ -33,3 +33,32 @@ qué pasa, dónde, y una posible solución. Estado: **Pendiente**, **En curso** 
     también a los demás formularios (Nuevo reporte, Programar servicio,
     Configurar servidor).
   - Probar en tablet y teléfono, en vertical y horizontal.
+
+---
+
+## 2. Tamaño de la app (zoom) ajustable por el usuario
+
+- **Estado:** Pendiente
+- **Dónde:** toda la app; el ajuste iría en **Perfil → Apariencia**, junto al tema
+  (`app/(app)/(tabs)/perfil.tsx`, fila «Apariencia»).
+- **Qué se necesita:** que cada persona elija qué tan grande ve la app en su
+  dispositivo, como un porcentaje de zoom:
+  - **100 %** = tamaño actual (valor por defecto).
+  - **Más grande** para quien ve poco: 110 %, 115 %, 125 %… hasta **180 %**.
+  - **Más chico** para ver más información en pantalla: 90 %, 75 %… hasta **50 %**.
+- **Solución propuesta:**
+  - Nueva opción «Tamaño de la app» en Perfil → Apariencia con un control de
+    porcentaje (botones − / + en pasos de 5 % o 10 %, y/o selector con valores
+    rápidos: 50, 75, 90, 100, 110, 125, 150, 180 %), una vista previa en vivo y
+    un botón «Restablecer (100 %)».
+  - Guardar el valor en el dispositivo (AsyncStorage, como el tema:
+    `equiterm.uiScale`), para que cada tablet/teléfono tenga su propio tamaño.
+  - Aplicarlo desde el `ThemeProvider` como un factor de escala (`scale`) que
+    multiplica los tokens de diseño: tamaños de letra, espaciados, íconos, alto
+    de botones y campos, radios. Así todo crece o se encoge proporcionalmente,
+    sin deformar imágenes.
+  - Rango limitado a **50 %–180 %**; respetar también el tamaño de letra del
+    sistema y revisar que en 180 % los textos largos hagan salto de línea en vez
+    de cortarse, y que en 50 % los toques sigan teniendo un área mínima usable.
+  - Probar en tablet y teléfono, en vertical y horizontal, en los extremos
+    (50 % y 180 %).
