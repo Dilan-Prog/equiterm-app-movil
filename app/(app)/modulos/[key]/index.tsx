@@ -182,7 +182,7 @@ export default function ModuloRegistrosScreen() {
           </View>
         ) : undefined
       }
-      contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, paddingBottom: 24 + (isTablet ? 0 : insets.bottom), flexGrow: 1 }}
+      contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, paddingBottom: 24 + insets.bottom, flexGrow: 1 }}
       onEndReached={hasMore ? loadMore : undefined}
       onEndReachedThreshold={0.4}
       refreshControl={

@@ -196,7 +196,7 @@ export function ModuleRecordDetail({ moduleKey, id: rawId, initialTitle, moduleL
         contentContainerStyle={{
           paddingHorizontal: pane ? 24 : 16,
           paddingTop: 16,
-          paddingBottom: (pane ? 32 : 24) + (pane ? 0 : insets.bottom),
+          paddingBottom: (pane ? 32 : 24) + insets.bottom,
           gap: 12,
           width: '100%',
           maxWidth: pane ? undefined : 760,

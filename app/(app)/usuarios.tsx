@@ -238,7 +238,7 @@ export default function UsuariosScreen() {
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}>
         <View style={{ width: '40%', minWidth: 340, maxWidth: 440, borderRightWidth: 1, borderRightColor: colors.line }}>
           <ScrollView
-            contentContainerStyle={{ padding: 20, paddingTop: insets.top + 20, gap: 16 }}
+            contentContainerStyle={{ padding: 20, paddingTop: insets.top + 20, paddingBottom: 20 + insets.bottom, gap: 16 }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} />}
           >
             <View>
@@ -254,7 +254,7 @@ export default function UsuariosScreen() {
             {listContent}
           </ScrollView>
         </View>
-        <ScrollView style={{ flex: 1, backgroundColor: colors.card }} contentContainerStyle={{ padding: 24, paddingTop: insets.top + 24, flexGrow: 1 }}>
+        <ScrollView style={{ flex: 1, backgroundColor: colors.card }} contentContainerStyle={{ padding: 24, paddingTop: insets.top + 24, paddingBottom: 24 + insets.bottom, flexGrow: 1 }}>
           <View style={{ width: '100%', maxWidth: 640, alignSelf: 'center', flexGrow: 1 }}>
             {detail ?? <EmptyState icon={tab === 'users' ? 'person' : 'badge'} title={tab === 'users' ? 'Selecciona un usuario' : 'Selecciona un rol'} />}
           </View>
@@ -270,7 +270,7 @@ export default function UsuariosScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <Header variant="compact" title={title} subtitle={subtitle} onBack={() => setSelection(null)} />
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>{detail}</ScrollView>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 + insets.bottom }}>{detail}</ScrollView>
       </View>
     );
   }
@@ -279,7 +279,7 @@ export default function UsuariosScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header variant="compact" title="Usuarios y roles" subtitle="Solo administradores" onBack={goBack} />
       <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 + insets.bottom }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} />}
       >
         {segmented}

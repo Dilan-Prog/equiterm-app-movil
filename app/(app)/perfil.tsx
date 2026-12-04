@@ -53,7 +53,7 @@ export default function PerfilScreen() {
   };
 
   return (
-    <Screen header={isTablet ? undefined : <Header variant="compact" title="Perfil" onBack={goBack} right={<ThemeToggleButton />} />} maxWidth={isTablet ? 684 : 760}>
+    <Screen safeBottom header={isTablet ? undefined : <Header variant="compact" title="Perfil" onBack={goBack} right={<ThemeToggleButton />} />} maxWidth={isTablet ? 684 : 760}>
       <View style={{ gap: space[4] }}>
         {isTablet ? (
           <Text variant="title1" accessibilityRole="header" style={[typography.title1, { marginBottom: sc(4) }]}>

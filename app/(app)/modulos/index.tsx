@@ -100,6 +100,7 @@ export default function ModulosScreen() {
 
   return (
     <Screen
+      safeBottom
       header={isTablet ? undefined : <Header variant="compact" title="Más módulos" subtitle="Consulta y captura" onBack={back} />}
       maxWidth={isTablet ? 760 : undefined}
       refreshControl={
