@@ -8,7 +8,7 @@ qué pasa, dónde, y una posible solución. Estado: **Pendiente**, **En curso** 
 
 ## 1. El teclado tapa los campos del login
 
-- **Estado:** Corregido, pendiente de probar en tablet. Componente reutilizable `src/components/KeyboardAvoider.tsx`: escucha `keyboardWillShow/WillHide` (iOS, con la duración del teclado) y `keyboardDidShow/DidHide` (Android, 250 ms) y anima el espacio inferior con `Easing.inOut(Easing.ease)`; después desplaza el formulario para que el botón «Iniciar sesión» (o el campo enfocado) quede sobre el teclado. Aplicado en Login, Configurar servidor, Nuevo reporte y Programar servicio.
+- **Estado:** **Terminado** (3 dic 2026). Componente reutilizable `src/components/KeyboardAvoider.tsx`: escucha `keyboardWillShow/WillHide` (iOS, con la duración del teclado) y `keyboardDidShow/DidHide` (Android, 250 ms) y anima el espacio inferior con `Easing.inOut(Easing.ease)`; después desplaza el formulario para que el botón «Iniciar sesión» (o el campo enfocado) quede sobre el teclado. Aplicado en Login, Configurar servidor, Nuevo reporte y Programar servicio.
 - **Dónde:** Login (`app/login.tsx`), tablet Android (JMS-L03, Android 15, 800×1340).
 - **Qué pasa:** al tocar «Contraseña» (o «Correo electrónico»), el teclado de la
   tablet se abre encima y tapa los dos campos y el botón «Iniciar sesión». No se
@@ -38,7 +38,7 @@ qué pasa, dónde, y una posible solución. Estado: **Pendiente**, **En curso** 
 
 ## 2. Tamaño de la app (zoom) ajustable por el usuario
 
-- **Estado:** Hecho, pendiente de probar en tablet — Perfil → Apariencia → «Tamaño de la app» (50–180 %, pasos de 5 %, rápidos 75/100/110/125/150, vista previa y «Restablecer 100 %», guardado en `equiterm.uiScale`). Toda la librería `src/ui` escala con el factor de `useTheme()`: `Text` (variantes, `size` y `lineHeight` sueltos), `Icon`, `Avatar`, `Spinner`, `Skeleton`, botones, campos, chips, filas, encabezados, barra de pestañas, menú lateral, hojas, selectores y diálogos; áreas táctiles con `touch()` (nunca menos de 40 dp). Como `Text`/`Icon` escalan su `size` por dentro, los `size={n}` sueltos de las pantallas ya escalan (Perfil se ajustó para no escalar dos veces). Alturas fijas → `minHeight`, y `flexWrap`/`numberOfLines` (botones y títulos a 2 renglones, `DataGrid` a 1 columna y horas a 4 columnas desde 150 %, mes del calendario en su renglón desde 135 %, diálogos con scroll). Pendiente: estilos propios de algunas pantallas fuera de `src/ui` (medidas en `StyleSheet`) siguen fijos.
+- **Estado:** **Terminado** (3 dic 2026) — Perfil → Apariencia → «Tamaño de la app» (50–180 %, pasos de 5 %, rápidos 75/100/110/125/150, vista previa y «Restablecer 100 %», guardado en `equiterm.uiScale`). Toda la librería `src/ui` escala con el factor de `useTheme()`: `Text` (variantes, `size` y `lineHeight` sueltos), `Icon`, `Avatar`, `Spinner`, `Skeleton`, botones, campos, chips, filas, encabezados, barra de pestañas, menú lateral, hojas, selectores y diálogos; áreas táctiles con `touch()` (nunca menos de 40 dp). Como `Text`/`Icon` escalan su `size` por dentro, los `size={n}` sueltos de las pantallas ya escalan (Perfil se ajustó para no escalar dos veces). Alturas fijas → `minHeight`, y `flexWrap`/`numberOfLines` (botones y títulos a 2 renglones, `DataGrid` a 1 columna y horas a 4 columnas desde 150 %, mes del calendario en su renglón desde 135 %, diálogos con scroll). Pendiente: estilos propios de algunas pantallas fuera de `src/ui` (medidas en `StyleSheet`) siguen fijos.
 - **Dónde:** toda la app; el ajuste iría en **Perfil → Apariencia**, junto al tema
   (`app/(app)/(tabs)/perfil.tsx`, fila «Apariencia»).
 - **Qué se necesita:** que cada persona elija qué tan grande ve la app en su
@@ -67,7 +67,7 @@ qué pasa, dónde, y una posible solución. Estado: **Pendiente**, **En curso** 
 
 ## 3. Tema claro con un solo botón
 
-- **Estado:** Hecho, pendiente de probar en tablet — botón sol/luna de un toque en Inicio, en el encabezado de Perfil y en el menú lateral de tablet (junto al estado de conexión), selector Sistema/Claro/Oscuro en Perfil → Apariencia, fundido de 220 ms, barra de estado animada y `muted` del tema claro ajustado a AA. `expo-system-ui` instalado y configurado (plugin, `userInterfaceStyle: "automatic"` en raíz y `android`, `backgroundColor`); en tiempo de ejecución `useSystemUiSync()` (montado en `ToastProvider`) cambia el fondo de la ventana con `SystemUI.setBackgroundColorAsync` y en Android fija el modo noche nativo con `Appearance.setColorScheme` (`'auto'` con «Sistema»). Colores fijos revisados en `src/ui` (avatar, insignia, botón de peligro, interruptor → tokens del tema); el menú lateral oscuro sigue siendo intencional. Requiere APK nuevo (módulo nativo).
+- **Estado:** **Terminado** (3 dic 2026) — botón sol/luna de un toque en Inicio, en el encabezado de Perfil y en el menú lateral de tablet (junto al estado de conexión), selector Sistema/Claro/Oscuro en Perfil → Apariencia, fundido de 220 ms, barra de estado animada y `muted` del tema claro ajustado a AA. `expo-system-ui` instalado y configurado (plugin, `userInterfaceStyle: "automatic"` en raíz y `android`, `backgroundColor`); en tiempo de ejecución `useSystemUiSync()` (montado en `ToastProvider`) cambia el fondo de la ventana con `SystemUI.setBackgroundColorAsync` y en Android fija el modo noche nativo con `Appearance.setColorScheme` (`'auto'` con «Sistema»). Colores fijos revisados en `src/ui` (avatar, insignia, botón de peligro, interruptor → tokens del tema); el menú lateral oscuro sigue siendo intencional. Requiere APK nuevo (módulo nativo).
 - **Dónde:** toda la app. Hoy se ve en tema oscuro.
 - **Qué se necesita:** poder pasar toda la app a un tema **claro** (por ejemplo, con
   mucha luz o en exteriores) y regresar al oscuro con **un solo toque**, sin
@@ -95,7 +95,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 4. No se puede abrir Perfil ni Usuarios en teléfono — **grave**
 
-- **Estado:** Corregido (pendiente de probar en tablet). Causa real: en las pestañas JS de Expo Router SDK 58, `href: null` marca la pestaña como `hidden` y `useVisibleTabsWithRedirect` redirige al instante a Inicio cualquier pestaña oculta que recibe el foco (por eso «no hacía nada»). `perfil.tsx` y `usuarios.tsx` se movieron de `app/(app)/(tabs)/` a `app/(app)/` como pantallas del Stack (misma URL `/perfil` y `/usuarios`); Perfil en teléfono tiene botón de regresar y al confirmar «Cerrar sesión» se cierra el diálogo antes para que se vea el spinner «Cerrando sesión…».
+- **Estado:** **Terminado** (3 dic 2026). Causa real: en las pestañas JS de Expo Router SDK 58, `href: null` marca la pestaña como `hidden` y `useVisibleTabsWithRedirect` redirige al instante a Inicio cualquier pestaña oculta que recibe el foco (por eso «no hacía nada»). `perfil.tsx` y `usuarios.tsx` se movieron de `app/(app)/(tabs)/` a `app/(app)/` como pantallas del Stack (misma URL `/perfil` y `/usuarios`); Perfil en teléfono tiene botón de regresar y al confirmar «Cerrar sesión» se cierra el diálogo antes para que se vea el spinner «Cerrando sesión…».
 - **Qué pasa:** en Inicio, tocar el avatar «DG» no hace nada; la tarjeta
   «Usuarios y roles» tampoco abre. Probado varias veces y con enlace directo
   (`equiterm://perfil`). Las pestañas normales (Reportes, Agenda) sí funcionan.
@@ -110,7 +110,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 5. Contadores de los filtros de Reportes no cuadran
 
-- **Estado:** Corregido, pendiente de probar en tablet. El API (`GET /reportes`) ahora manda `meta.counts` por estatus (respetando la búsqueda) y acepta `?status=`; los chips usan esos totales y el filtro se aplica en el servidor con paginación (prueba `MobileReportCountsTest`, documentado en `docs/api-movil.md` del backend). Requiere subir el backend; con un servidor viejo se usa el conteo local como antes.
+- **Estado:** **Terminado** (3 dic 2026). El API (`GET /reportes`) ahora manda `meta.counts` por estatus (respetando la búsqueda) y acepta `?status=`; los chips usan esos totales y el filtro se aplica en el servidor con paginación (prueba `MobileReportCountsTest`, documentado en `docs/api-movil.md` del backend). Requiere subir el backend; con un servidor viejo se usa el conteo local como antes.
 - **Qué pasa:** Inicio dice «131 reportes», pero en Reportes el chip «Todos»
   marca **20** y «Completado 0» aunque la lista muestra reportes «Firmado».
 - **Causa probable:** los contadores se calculan solo con la primera página
@@ -120,7 +120,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 6. La hora se corta en la vista «Semana» de Agenda
 
-- **Estado:** Corregido, pendiente de probar en tablet. La tarjeta de servicio de la Agenda (`src/features/agenda/AgendaServiceCard.tsx`) muestra la hora en dos renglones fijos («11:00» / «a. m.») en una columna de 64 que no corta números. El mismo arreglo se aplicó a `ServiceCard` de `src/ui` (columna de 64 escalada, hora y «a. m.» en renglones separados, etiqueta accesible con la hora completa).
+- **Estado:** **Terminado** (3 dic 2026). La tarjeta de servicio de la Agenda (`src/features/agenda/AgendaServiceCard.tsx`) muestra la hora en dos renglones fijos («11:00» / «a. m.») en una columna de 64 que no corta números. El mismo arreglo se aplicó a `ServiceCard` de `src/ui` (columna de 64 escalada, hora y «a. m.» en renglones separados, etiqueta accesible con la hora completa).
 - **Qué pasa:** en Agenda → Semana, la hora se parte en tres renglones
   («11:0 / 0 a. / m.»). En la vista «Lista» se ve bien.
 - **Solución propuesta:** dar más ancho a la columna de la hora o mostrarla en
@@ -128,7 +128,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 7. «Más módulos»: monto principal sin etiqueta y estados sin color
 
-- **Estado:** Corregido, pendiente de probar en tablet. El backend manda `amount_label`/`amount_type` en el resumen (tomados del campo declarado: «Saldo», «Existencia» como cantidad); los chips se colorean por palabra clave (pagado/activo/disponible verde, pendiente/parcial/borrador ámbar, cancelado/vencido/agotado rojo, en proceso/enviado azul) y las fechas a medianoche exacta se muestran sin hora.
+- **Estado:** **Terminado** (3 dic 2026). El backend manda `amount_label`/`amount_type` en el resumen (tomados del campo declarado: «Saldo», «Existencia» como cantidad); los chips se colorean por palabra clave (pagado/activo/disponible verde, pendiente/parcial/borrador ámbar, cancelado/vencido/agotado rojo, en proceso/enviado azul) y las fechas a medianoche exacta se muestran sin hora.
 - **Qué pasa:**
   - En Cuentas por Cobrar el monto grande de la tarjeta y del detalle es el
     **saldo** (sale $0.00 en las pagadas), pero no dice «Saldo»; se confunde con
@@ -144,7 +144,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 8. Detalles menores
 
-- **Estado:** Corregido, pendiente de probar en tablet. Inicio tiene fondo fijo bajo la barra de estado; el PDF compartido se llama con el folio (`RPT-2026-0131.pdf`); «Atrás» en Inicio pide un segundo toque para salir, y en Programar servicio y Configurar servidor pide confirmar si hay cambios. Lectores de pantalla: `Icon` sin `accessibilityLabel` ahora es decorativo (`accessible={false}`, `importantForAccessibility="no-hide-descendants"`, `accessibilityElementsHidden`), así que los glifos ya no aparecen como comas en filas y botones de «Más módulos» ni del resto de la app; `ListRow` sin nodo a la derecha se anuncia con «título, subtítulo».
+- **Estado:** **Terminado** (3 dic 2026). Inicio tiene fondo fijo bajo la barra de estado; el PDF compartido se llama con el folio (`RPT-2026-0131.pdf`); «Atrás» en Inicio pide un segundo toque para salir, y en Programar servicio y Configurar servidor pide confirmar si hay cambios. Lectores de pantalla: `Icon` sin `accessibilityLabel` ahora es decorativo (`accessible={false}`, `importantForAccessibility="no-hide-descendants"`, `accessibilityElementsHidden`), así que los glifos ya no aparecen como comas en filas y botones de «Más módulos» ni del resto de la app; `ListRow` sin nodo a la derecha se anuncia con «título, subtítulo».
 - Al hacer scroll en Inicio, el contenido pasa por debajo de la barra de estado
   (hora, señal, batería) y se encima el texto; poner fondo a la zona de la barra
   de estado.
@@ -168,7 +168,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 9. «Ver PDF» no abre en Android — **grave**
 
-- **Estado:** Corregido (pendiente de probar en tablet). En Android «Ver PDF» abre el PDF guardado con el visor de PDF del sistema mediante `File.preview()` de expo-file-system (intent `ACTION_VIEW` con URI `content://` de su FileProvider; sin paquetes nuevos). Si no hay app de PDF se muestra `pdf.tsx` con «Intentar abrir de nuevo» y «Compartir o guardar». iOS sigue con el WebView. Sirve para el PDF oficial y el provisional de la bandeja (ambos pasan por `openPdfViewer`).
+- **Estado:** **Terminado** (3 dic 2026). En Android «Ver PDF» abre el PDF guardado con el visor de PDF del sistema mediante `File.preview()` de expo-file-system (intent `ACTION_VIEW` con URI `content://` de su FileProvider; sin paquetes nuevos). Si no hay app de PDF se muestra `pdf.tsx` con «Intentar abrir de nuevo» y «Compartir o guardar». iOS sigue con el WebView. Sirve para el PDF oficial y el provisional de la bandeja (ambos pasan por `openPdfViewer`).
 - **Qué pasa:** al tocar «Ver PDF» en el detalle de un reporte (con o sin
   internet) o «Ver PDF» en un reporte pendiente de la Bandeja, la pantalla se
   queda con el spinner girando para siempre. «Compartir PDF» sí funciona.
@@ -181,14 +181,14 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 10. Perfil tampoco abre en tablet (menú lateral)
 
-- **Estado:** Corregido (pendiente de probar en tablet) — misma corrección que la anotación 4: Perfil y Usuarios ya son pantallas del Stack, el menú lateral (`go('perfil')`) las abre sin redirigir a Inicio.
+- **Estado:** **Terminado** (3 dic 2026) — misma corrección que la anotación 4: Perfil y Usuarios ya son pantallas del Stack, el menú lateral (`go('perfil')`) las abre sin redirigir a Inicio.
 - **Qué pasa:** en horizontal (menú lateral), tocar el usuario «DG» abajo del
   menú no abre Perfil. Ni en teléfono ni en tablet se puede llegar a Perfil, así
   que **no hay forma de cerrar sesión** ni de cambiar el tema.
 
 ### 11. Menú lateral cortado en horizontal
 
-- **Estado:** Corregido, pendiente de probar en tablet. El layout de tablet fija el alto del menú lateral al alto medido de la pantalla; dentro de `SideMenu` el logotipo y la lista hacen scroll (`flex: 1`, `minHeight: 0`) y el pie (conexión + sol/luna + usuario) queda fijo abajo sin encimarse; si la pantalla es tan baja que el pie no deja sitio para la lista (horizontal con tamaño grande) todo el menú hace scroll. El ancho escala con el tamaño de la app sin pasar del 36 % de la ventana y las etiquetas usan hasta 2 renglones.
+- **Estado:** **Terminado** (3 dic 2026). El layout de tablet fija el alto del menú lateral al alto medido de la pantalla; dentro de `SideMenu` el logotipo y la lista hacen scroll (`flex: 1`, `minHeight: 0`) y el pie (conexión + sol/luna + usuario) queda fijo abajo sin encimarse; si la pantalla es tan baja que el pie no deja sitio para la lista (horizontal con tamaño grande) todo el menú hace scroll. El ancho escala con el tamaño de la app sin pasar del 36 % de la ventana y las etiquetas usan hasta 2 renglones.
 - **Qué pasa:** con la tablet en horizontal, «Más módulos» y «Usuarios y roles»
   quedan tapados por la fila «Conectado · equitermindustries.com.mx» y el
   usuario; el menú no hace scroll.
@@ -197,7 +197,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 12. El selector de cliente se esconde detrás del teclado
 
-- **Estado:** Corregido, pendiente de probar en tablet. Las hojas inferiores (`src/features/agenda/form/Sheet.tsx`) ya no usan `Modal` (en Android edge-to-edge el `Modal` es otra ventana: el teclado no la reacomoda y no recibe sus eventos): son una capa sobre la pantalla con `KeyboardAvoider`, suben con ease-in-out y se encogen al espacio libre; «Atrás» las cierra. Lo mismo para la `Sheet` de `src/ui` (selectores de fecha/hora/opciones con buscador de los formularios, acciones de registros): en Android se dibuja en una capa raíz (`Portal`, montado en `ToastProvider`) para cubrir la pantalla aunque se declare dentro de un `ScrollView`; en iOS sigue en `Modal` + `KeyboardAvoidingView`. `Screen` también evita el teclado con `KeyboardAvoider` (cuerpo y pie suben, el campo enfocado se desplaza a la vista); Configurar servidor ya no necesita su envoltorio propio.
+- **Estado:** **Terminado** (3 dic 2026). Las hojas inferiores (`src/features/agenda/form/Sheet.tsx`) ya no usan `Modal` (en Android edge-to-edge el `Modal` es otra ventana: el teclado no la reacomoda y no recibe sus eventos): son una capa sobre la pantalla con `KeyboardAvoider`, suben con ease-in-out y se encogen al espacio libre; «Atrás» las cierra. Lo mismo para la `Sheet` de `src/ui` (selectores de fecha/hora/opciones con buscador de los formularios, acciones de registros): en Android se dibuja en una capa raíz (`Portal`, montado en `ToastProvider`) para cubrir la pantalla aunque se declare dentro de un `ScrollView`; en iOS sigue en `Modal` + `KeyboardAvoidingView`. `Screen` también evita el teclado con `KeyboardAvoider` (cuerpo y pie suben, el campo enfocado se desplaza a la vista); Configurar servidor ya no necesita su envoltorio propio.
 - **Qué pasa:** en «Programar servicio» → Cliente, al escribir en «Buscar
   cliente» la hoja con los resultados baja y queda **detrás del teclado**; hay
   que cerrar el teclado para ver y elegir el cliente.
@@ -206,7 +206,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 13. «Crear reporte» desde la Agenda no trae el cliente
 
-- **Estado:** Corregido, pendiente de probar en tablet. La Agenda manda cliente (nombre del catálogo + id), dirección, tipo de servicio e id del servicio; el asistente los precarga (también si ya estaba abierto), muestra «Reporte del servicio programado · …» y liga el reporte con `servicio_id`.
+- **Estado:** **Terminado** (3 dic 2026). La Agenda manda cliente (nombre del catálogo + id), dirección, tipo de servicio e id del servicio; el asistente los precarga (también si ya estaba abierto), muestra «Reporte del servicio programado · …» y liga el reporte con `servicio_id`.
 - **Qué pasa:** en un servicio programado (Empresa 1), «Crear reporte» abre el
   asistente en el paso Cliente vacío; hay que buscar el cliente otra vez.
 - **Solución propuesta:** pasar el servicio al asistente y llenar cliente,
@@ -214,7 +214,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ### 14. Textos a corregir
 
-- **Estado:** Corregido, pendiente de probar en tablet. «Created by» → «Creado por» (y otras etiquetas del detalle en español); Programar servicio dice «Se enviará al servidor; si no hay internet, se guarda en el teléfono…»; Nuevo reporte se cierra directo si no se capturó nada (o si no cambió lo precargado de la Agenda).
+- **Estado:** **Terminado** (3 dic 2026). «Created by» → «Creado por» (y otras etiquetas del detalle en español); Programar servicio dice «Se enviará al servidor; si no hay internet, se guarda en el teléfono…»; Nuevo reporte se cierra directo si no se capturó nada (o si no cambió lo precargado de la Agenda).
 - En el detalle del reporte hay una sección **«Created by»** en inglés →
   «Creado por».
 - En «Programar servicio» dice «Se guardará en el teléfono y se enviará cuando
@@ -256,7 +256,7 @@ usuario administrador, servidor de producción. Sin crear ni modificar datos.
 
 ## 15. Plan: todos los módulos completos en la app y funcionando sin internet
 
-- **Estado:** Pendiente. Plan ajustado con las reglas de la bóveda (3 dic 2026); diferencias confirmadas con Dilan.
+- **Estado:** **Terminado** (3 dic 2026). Los 55 módulos se pueden consultar, crear, editar y ejecutar sus acciones desde la app (backend `58d60c43`, app `a25acbe`). Probado en tablet contra producción: alta, edición en línea y sin internet (Bandeja con reenvío automático al reconectar), eliminación y recorrido de lista + detalle de los 55 módulos sin errores. Backend: 247 pruebas móviles y prueba de humo de los 55 módulos en verde. Corregido en la prueba: cierre inesperado al abrir Categorías/Marcas (estatus booleano) y regreso falso al login tras un 401 sin token. Plan ajustado con las reglas de la bóveda; diferencias confirmadas con Dilan.
 - **Qué se necesita:** que los ~60 módulos del panel web se puedan **usar** desde
   la app (consultar, dar de alta, editar y, donde aplique, eliminar o cambiar de
   estado), no solo consultar, y que la mayoría funcionen **sin internet**.
