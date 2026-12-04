@@ -76,15 +76,17 @@ export interface WeekGridProps {
  */
 export function WeekGrid({ weekStart, services, refreshing, onRefresh, canCreateReport, bottomInset = 0 }: WeekGridProps) {
   const { colors, isDark } = useTheme();
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Selección ligada a la semana: al cambiar de semana se descarta sin efecto (React Compiler).
+  const [selection, setSelection] = useState<{ week: string; id: number | null }>({ week: '', id: null });
+  const weekKey = toYmd(weekStart);
+  const selectedId = selection.week === weekKey ? selection.id : null;
+  const setSelectedId = (id: number | null) => setSelection({ week: weekKey, id });
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 60000);
     return () => clearInterval(id);
   }, []);
-
-  useEffect(() => setSelectedId(null), [weekStart]);
 
   const { days, byDay, startHour, endHour } = useMemo(() => {
     const map = new Map<string, AgendaService[]>();
@@ -184,7 +186,7 @@ export function WeekGrid({ weekStart, services, refreshing, onRefresh, canCreate
                       key={p.s.id}
                       placed={p}
                       selected={p.s.id === selectedId}
-                      onPress={() => setSelectedId((cur) => (cur === p.s.id ? null : p.s.id))}
+                      onPress={() => setSelectedId(selectedId === p.s.id ? null : p.s.id)}
                     />
                   ))}
                   {isToday && showNow ? (

@@ -18,4 +18,4 @@ export interface AgendaService extends ServiceItem {
   description?: string | null;
 }
 
-export type AgendaView = 'list' | 'week';
+export type AgendaView = 'list' | 'week' | 'month';

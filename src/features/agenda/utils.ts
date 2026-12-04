@@ -177,3 +177,48 @@ export function groupByDay(items: AgendaService[]): Map<string, AgendaService[]>
 export function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Vista Mes                                                           */
+/* ------------------------------------------------------------------ */
+
+/** Días del resumen «próximos N días» de la vista Mes. */
+export const UPCOMING_DAYS = 30;
+
+/** Día 1 del mes de `d`. */
+export function startOfMonth(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), 1);
+}
+
+/** Suma `n` meses (siempre al día 1). */
+export function addMonths(d: Date, n: number): Date {
+  return new Date(d.getFullYear(), d.getMonth() + n, 1);
+}
+
+/** "2026-12" (llave de caché del mes). */
+export function monthKey(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+}
+
+/** "Diciembre 2026". */
+export function formatMonth(d: Date): string {
+  return `${cap(MONTHS[d.getMonth()])} ${d.getFullYear()}`;
+}
+
+/** Semanas completas (lunes a domingo) que cubren el mes: `{ start, end, weeks }`. */
+export function monthGridRange(month: Date): { start: Date; end: Date; weeks: number } {
+  const first = startOfMonth(month);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+  const start = startOfWeek(first);
+  const end = addDays(startOfWeek(last), 6);
+  const weeks = Math.round((end.getTime() - start.getTime()) / 86400000 + 1) / 7;
+  return { start, end, weeks: Math.round(weeks) };
+}
+
+const CLOSED = /(complet|finaliz|cerrad|terminad|firmad|signed|finished|done|cancel|rechaz|enviad|sent)/i;
+
+/** Servicio aún por atender (no terminado, firmado ni cancelado). */
+export function isPendingService(s: AgendaService): boolean {
+  const key = `${s.status ?? ''} ${s.status_label ?? ''}`.trim();
+  return !CLOSED.test(key);
+}

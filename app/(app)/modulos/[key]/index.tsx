@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ModuleRecordSummary } from '../../../../src/api/types';
+import { useAuth } from '../../../../src/context/AuthContext';
 import { useFormSchema, useModuleAbilities } from '../../../../src/features/formularios/hooks';
 import { ModuleRecordCard, RecordListSkeleton } from '../../../../src/features/modulos/components';
 import { ModuleRecordDetail } from '../../../../src/features/modulos/ModuleRecordDetail';
@@ -17,6 +18,9 @@ import { useTheme } from '../../../../src/theme';
 import { Button, EmptyState, Header, Icon, IconButton, SearchBar, Spinner, Text } from '../../../../src/ui';
 
 type Selected = { id: string; title?: string };
+
+/** Módulos cuya lista muestra el acceso a Modo gallo (requiere ver `pickups`). */
+const MODO_GALLO_MODULES = new Set(['material-delivery-reports', 'pickups']);
 type Item = ModuleRecordSummary & { pending?: boolean };
 
 /**
@@ -43,6 +47,9 @@ export default function ModuloRegistrosScreen() {
   const createBlocked = canCreate && ab.needsInternet(schema?.create) && online === false;
   const readOnly = !schema || ab.hidden || (!ab.canCreate && !ab.canEdit && !ab.canDelete && !ab.actions.some((a) => ab.canAction(a)));
   const subtitle = readOnly ? 'Solo consulta' : undefined;
+  // Modo gallo (repartidor): desde Recolecciones y Reportes de entrega de material.
+  const { can } = useAuth();
+  const showModoGallo = MODO_GALLO_MODULES.has(moduleKey) && can('pickups', 'view');
 
   // Vista unificada.
   const items: Item[] = useLegacy ? legacy.items : local.items;
@@ -149,6 +156,17 @@ export default function ModuloRegistrosScreen() {
 
   const searchBox = (
     <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 8 }}>
+      {showModoGallo ? (
+        <Button
+          title="Modo gallo"
+          icon="local_shipping"
+          variant="dark"
+          size="lg"
+          onPress={() => router.push('/modo-gallo')}
+          accessibilityLabel="Abrir Modo gallo: mis entregas con mapa y reporte de entrega"
+          style={{ marginBottom: 12 }}
+        />
+      ) : null}
       <SearchBar
         value={query}
         onChangeText={setQuery}

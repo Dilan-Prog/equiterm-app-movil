@@ -27,11 +27,15 @@ export default function AppLayout() {
       <Stack.Screen name="perfil" />
       <Stack.Screen name="usuarios" />
       <Stack.Screen name="reporte-nuevo" options={{ gestureEnabled: false }} />
+      {/* Modo gallo: pantalla completa del repartidor (sin menú lateral en tablet). */}
+      <Stack.Screen name="modo-gallo" options={{ gestureEnabled: false }} />
       <Stack.Screen name="servicio-nuevo" options={{ presentation: isTablet ? 'transparentModal' : 'card' }} />
     </Stack>
   );
-  if (!isTablet) return stack;
-  return <TabletShell stack={stack} />;
+  // Siempre el mismo árbol (con o sin menú): si cambiara de estructura al girar la tablet
+  // (en vertical cuenta como teléfono) se volvería a montar toda la navegación y se perdería
+  // lo capturado, p. ej. el reporte de Modo gallo al regresar de la cámara.
+  return <TabletShell stack={stack} showMenu={isTablet} />;
 }
 
 /**
@@ -39,15 +43,17 @@ export default function AppLayout() {
  * fila para que su lista haga scroll y el estado de conexión y el usuario queden
  * fijos abajo sin encimarse (anotación 11, tablet en horizontal).
  */
-function TabletShell({ stack }: { stack: React.ReactNode }) {
+function TabletShell({ stack, showMenu }: { stack: React.ReactNode; showMenu: boolean }) {
   const { colors } = useTheme();
   const [h, setH] = useState(0);
+  // Modo gallo ocupa toda la pantalla: sin menú lateral (el Stack sigue montado igual).
+  const fullScreen = usePathname().startsWith('/modo-gallo');
   return (
     <View
       style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}
       onLayout={(e) => setH(Math.round(e.nativeEvent.layout.height))}
     >
-      <TabletSideMenu height={h} />
+      {showMenu && !fullScreen ? <TabletSideMenu height={h} /> : null}
       <View style={{ flex: 1 }}>{stack}</View>
     </View>
   );

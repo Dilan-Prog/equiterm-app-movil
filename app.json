@@ -52,6 +52,16 @@
           "microphonePermission": false
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Equiterm usa tu ubicación para mostrarte en el mapa el camino hacia tus entregas.",
+          "locationAlwaysAndWhenInUsePermission": "Equiterm usa tu ubicación solo mientras usas la app, para mostrarte el camino hacia tus entregas.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
       "expo-sharing",
       "expo-system-ui",
       [

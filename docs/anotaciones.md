@@ -417,3 +417,85 @@ construyen.
 - Riesgo principal: módulos con lógica compleja (inventario, pagos, producción,
   cotizaciones con partidas) requieren adaptador propio; se revisan con Dilan
   antes de habilitar la escritura sin internet si hay dudas de reglas de negocio.
+
+---
+
+## 16. Vista de 30 días en Agenda y Modo gallo para repartidores
+
+- **Estado:** **Terminado** (4 dic 2026). Backend: `GET /api/mobile/v1/modo-gallo/entregas` y acciones `pickups.start_route` / `pickups.deliver` en el motor de formularios (desplegado). App: vista «Mes» en Agenda (cuadrícula de 30 días, se recuerda la vista elegida) y Modo gallo (lista al 25 % + mapa OpenStreetMap, Navegar/Waze, «Ya llegué», reporte con foto + firma en dos columnas en horizontal). Probado en la tablet contra producción con REC-2026-0001: quedó Entregada y regresó a Modo gallo. Corregido además: al girar la tablet a vertical (cámara) ya no se reinicia la navegación ni se pierde el reporte. Guion de prueba manual: `docs/prueba-modo-gallo.md`.
+- **Dónde:**
+  - **A) Agenda** (pestaña Agenda), junto a la vista «Semana».
+  - **B) Modo gallo:** botón en los módulos **Entrega de material** y
+    **Recolecciones** de «Más módulos». Backend: `ModoGalloController`,
+    `config/mobile_forms/operacion.php` (`pickups`), `PickupStatus`.
+- **Qué pasa:**
+  - En Agenda solo se ven los próximos días (lista o semana); no hay forma de
+    ver el mes completo ni cuántos servicios vienen.
+  - Los repartidores no tienen una pantalla pensada para la calle: tienen que
+    abrir la recolección en «Más módulos», buscar la dirección aparte, tomar
+    fotos, pedir firma y después capturar la Entrega de material a mano en el
+    panel.
+- **Solución:**
+
+### A) Agenda: vista «Mes» (30 días)
+
+- Selector **Semana | Mes** en Agenda; la vista elegida se recuerda en el
+  dispositivo (`useAgendaViewPref`).
+- Cuadrícula mensual (lunes a domingo) con **puntos de color por servicio**
+  (color según estado), el día de hoy marcado y los días de otro mes atenuados.
+- Flechas **‹ ›** para cambiar de mes y botón **«Hoy»** para regresar.
+- Al tocar un día, abajo aparece la **lista de servicios de ese día** (con
+  «Crear reporte» como en la vista Semana).
+- Resumen arriba: **«N servicios en los próximos 30 días · M pendientes»**.
+- **Sin internet:** cada mes consultado se guarda en caché (por mes); sin señal
+  se muestra lo último guardado con el aviso de «sin conexión».
+
+### B) Modo gallo (repartidores)
+
+#### Decisiones de Dilan (4 dic 2026)
+
+| Tema | Decisión |
+|---|---|
+| ¿Qué es una «ruta»? | Las **Recolecciones** ya existentes. Se asignan en el panel con el campo **Chofer** |
+| ¿Qué ve el repartidor? | Sus recolecciones como Chofer en estatus **programada**, **en_ruta** o **recolectada** |
+| Mapa y navegación | Mapa propio (WebView + Leaflet + OpenStreetMap, **sin costo**) y botón **Navegar** que abre Google Maps o Waze |
+| ¿Cómo se marca la llegada? | Botón **«Ya llegué»** (sin geocerca) |
+| ¿Qué se entrega? | Las **partidas definidas desde el inicio de la ruta** (las de la recolección) |
+| Calendario | Agenda en **cuadrícula de mes** (parte A) |
+| Panel web | Filtro por **chofer** en Recolecciones y botón **«Cargar partidas del pedido»** con las cantidades pendientes |
+
+#### Flujo paso a paso
+
+1. En el panel, oficina crea la recolección, elige el **Chofer** y carga las
+   partidas (con «Cargar partidas del pedido» se traen las cantidades
+   pendientes de cada pedido).
+2. En la app, el repartidor entra a **Entrega de material** o **Recolecciones**
+   y toca **«Modo gallo»**.
+3. Se abre en **pantalla completa, sin menú lateral**, con botón **Salir**.
+4. **Panel izquierdo (~25 %):** sus entregas
+   (`GET /api/mobile/v1/modo-gallo/entregas`), ordenadas por fecha y horario;
+   cada una con folio, cliente o proveedor, dirección, estatus y partidas.
+5. **Mapa (resto de la pantalla):** su ubicación (`expo-location`) y el destino
+   (la dirección se geocodifica con el sistema del dispositivo).
+6. Botones: **Navegar** (Google Maps / Waze), **Llamar** (teléfono del
+   contacto), **Iniciar ruta** (acción `start_route`: pasa a «En ruta»).
+7. Al llegar, toca **«Ya llegué»** → modal **«¡Llegaste a tu destino!»** con lo
+   que se deja ahí (partidas y cantidades) y botón **«Hacer reporte»**.
+8. Toma **una o más fotos** de lo entregado.
+9. Pantalla **«Pásale el dispositivo a quien recibe»**.
+10. Quien recibe escribe su **nombre** y **firma**.
+11. Se manda la acción **`deliver`** (fotos, firma y nombre) **por la Bandeja**:
+    funciona sin internet y se envía sola al reconectar.
+12. En el servidor: la recolección pasa a **«Entregada»**, se guardan las
+    evidencias y la firma, y **por cada pedido ligado** se genera
+    automáticamente el **reporte de Entrega de material** con las cantidades
+    pendientes.
+13. La app regresa a **Modo gallo** y la entrega sale de la lista.
+
+- **Reglas:** `start_route` y `deliver` solo para el chofer asignado o un
+  administrador; permiso `pickups,edit`; `start_route` visible en
+  programada/recolectada y `deliver` en programada/en_ruta/recolectada.
+  Transición nueva `recolectada → en_ruta` (sale a entregar lo recolectado).
+- **Pendiente de verificar:** filtro por chofer y «Cargar partidas del pedido»
+  en el panel; recorrido completo en tablet con y sin internet
+  (`docs/prueba-modo-gallo.md`).

@@ -13,4 +13,9 @@ export async function fetchAgenda(from: string, to: string): Promise<AgendaServi
 export const agendaCacheKeys = {
   list: cacheKeys.agenda,
   week: (mondayYmd: string) => `servicios.semana.${mondayYmd}`,
+  /** Vista Mes (`YYYY-MM`): semanas completas de la cuadrícula del mes. */
+  month: (ym: string) => `servicios.mes.${ym}`,
 };
+
+/** Preferencia del dispositivo: última vista elegida en la Agenda (list/week/month). */
+export const AGENDA_VIEW_KEY = 'equiterm.agendaView';
